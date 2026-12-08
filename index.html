@@ -1219,10 +1219,11 @@ async function loadPortal(user, profile) {
     const stockBtn=panel.querySelector("#showStockSection"), containersBtn=panel.querySelector("#showContainersSection"), bonsBtn=panel.querySelector("#showReturnBonsSection");
     const containersView=panel.querySelector("#containerManagementView");
     const showSection=(which)=>{
-      const showStock=which==="stock", showContainers=which==="containers", showBons=which==="bons", showInterior=which==="interior", showRequests=which==="requests", showInventoryReminders=which==="inventoryReminders", showPointage=which==="pointage", showTracking=which==="tracking", showVacant=which==="vacant";
+      const showStock=which==="stock", showContainers=which==="containers", showBons=which==="bons", showPort=which==="port", showInterior=which==="interior", showRequests=which==="requests", showInventoryReminders=which==="inventoryReminders", showPointage=which==="pointage", showTracking=which==="tracking", showVacant=which==="vacant";
       stockView?.classList.toggle("hide",!showStock);
       panel.querySelector("#interiorStockManagementView")?.classList.toggle("hide",!showInterior);
       containersView?.classList.toggle("hide",!(showContainers||showBons));
+       panel.querySelector("#containerPortManagementView")?.classList.toggle("hide",!showPort);
       panel.querySelector("#containerTrackingDashboard")?.classList.toggle("hide",!showTracking);
       panel.querySelector("#vacantLocationsDashboard")?.classList.toggle("hide",!showVacant);
       containersView?.querySelector("#containerMainContent")?.classList.toggle("hide",!showContainers);
@@ -1230,16 +1231,12 @@ async function loadPortal(user, profile) {
       panel.querySelector("#refreshRequests")?.closest("section")?.classList.toggle("hide",!showRequests);
       panel.querySelector("#inventoryReminderSection")?.classList.toggle("hide",!showInventoryReminders);
       panel.querySelector("#subcontractorPointageSection")?.classList.toggle("hide",!showPointage);
-      [[stockBtn,showStock],[panel.querySelector("#showInteriorStockSection"),showInterior],[containersBtn,showContainers],[bonsBtn,showBons],[panel.querySelector("#showExitRequestsSection"),showRequests],[panel.querySelector("#showInventoryReminderSection"),showInventoryReminders],[panel.querySelector("#showSubcontractorPointageSection"),showPointage],[panel.querySelector("#showTrackingDashboard"),showTracking],[panel.querySelector("#showVacantLocationsSection"),showVacant],[panel.querySelector("#Section"),]].forEach(([btn,active])=>{if(!btn)return;btn.className="section-nav-button "+(active?"btn-green":"btn-light");btn.setAttribute("aria-pressed",String(active));});
+      [[stockBtn,showStock],[panel.querySelector("#showInteriorStockSection"),showInterior],[containersBtn,showContainers],[bonsBtn,showBons],[panel.querySelector("#showExitRequestsSection"),showRequests],[panel.querySelector("#showInventoryReminderSection"),showInventoryReminders],[panel.querySelector("#showSubcontractorPointageSection"),showPointage],[panel.querySelector("#showTrackingDashboard"),showTracking],[panel.querySelector("#showVacantLocationsSection"),showVacant],[panel.querySelector("#showPortContainersSection"),showPort],[panel.querySelector("#Section"),]].forEach(([btn,active])=>{if(!btn)return;btn.className="section-nav-button "+(active?"btn-green":"btn-light");btn.setAttribute("aria-pressed",String(active));});
       if(!showContainers){panel.querySelector("#importExcelPanel")?.classList.add("hide");panel.querySelector("#newEscaleForm")?.classList.add("hide");}
     };
     stockBtn.addEventListener("click",()=>showSection("stock"));
     panel.querySelector("#showInteriorStockSection")?.addEventListener("click",()=>showSection("interior"));
     containersBtn.addEventListener("click",()=>showSection("containers"));
-    panel.querySelector("#showPortContainersSection")?.addEventListener("click",()=>{
-      showSection("containers");
-      setTimeout(()=>containersView?.querySelector("#portStagePanel")?.scrollIntoView({behavior:"smooth",block:"start"}),80);
-    });
     panel.querySelector("#showTrackingDashboard")?.addEventListener("click",()=>showSection("tracking"));
     panel.querySelector("#showVacantLocationsSection")?.addEventListener("click",()=>{showSection("vacant");panel.querySelector("#refreshVacantLocations")?.click();});
     bonsBtn?.addEventListener("click",()=>showSection("bons"));
@@ -2063,6 +2060,166 @@ async function addContainerTrackingModule(parent) {
     }
   });
 }
+
+async function addContainerPortModule(parent) {
+  const section=document.createElement("section");
+  section.id="containerPortManagementView";
+  section.className="card hide";
+  section.style.marginTop="20px";
+  section.innerHTML=`
+    <h1>⚓ Conteneurs au port</h1>
+    <p>Gestion indépendante du parc IPSEN. Chaque transfert vers le parc conserve l'enregistrement dans l'historique du port.</p>
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-label">Actuellement au port</div><div class="stat-value" id="portNowCount">—</div></div>
+      <div class="stat"><div class="stat-label">Entrés au parc dans les 3 jours</div><div class="stat-value" id="portOnTimeCount">—</div></div>
+      <div class="stat"><div class="stat-label">Délais dépassés (> 3 jours)</div><div class="stat-value" id="portLateCount">—</div></div>
+      <div class="stat"><div class="stat-label">Taux de respect du délai</div><div class="stat-value" id="portOnTimeRate">—</div></div>
+    </div>
+    <section style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:16px;margin:14px 0">
+      <h3 style="margin-top:0">＋ Enregistrer un conteneur au port</h3>
+      <div class="form-grid">
+        <div><label for="portNumber">Numéro du conteneur *</label><input id="portNumber" maxlength="11" placeholder="Ex. MSKU1234567"></div>
+        <div><label for="portCompany">Compagnie *</label><select id="portCompany"><option value="">Chargement…</option></select></div>
+        <div><label for="portType">Type *</label><select id="portType"><option value="20">20 pieds</option><option value="40" selected>40 pieds</option><option value="45">45 pieds</option></select></div>
+        <div><label for="portPreavis">Date du préavis *</label><input id="portPreavis" type="date"></div>
+        <div><label for="portGateIn">Date d'entrée au port *</label><input id="portGateIn" type="date"></div>
+      </div>
+      <button id="portSave" type="button" class="btn-green">Enregistrer au port</button>
+      <p id="portMsg" role="status" aria-live="polite"></p>
+    </section>
+    <h3>Performance par compagnie — délai préavis → entrée IPSEN</h3>
+    <p>Objectif : entrée au parc IPSEN dans un délai maximum de 3 jours calendaires après le préavis.</p>
+    <div class="filters">
+      <div><label for="portDashFrom">Période du</label><input id="portDashFrom" type="date"></div>
+      <div><label for="portDashTo">Au</label><input id="portDashTo" type="date"></div>
+      <div><label for="portDashCompany">Compagnie</label><select id="portDashCompany"><option value="">Toutes les compagnies</option></select></div>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>Compagnie</th><th>Total préavis</th><th>Entrés IPSEN</th><th>En attente</th><th>≤ 3 jours</th><th>> 3 jours</th><th>Délai moyen</th><th>Respect objectif</th></tr></thead><tbody id="portPerformanceRows"><tr><td colspan="8">Chargement…</td></tr></tbody></table></div>
+    <h3>Liste des conteneurs actuellement au port</h3>
+    <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Délai écoulé</th><th>État</th><th>Action</th></tr></thead><tbody id="portActiveRows"></tbody></table></div>
+    <h3>Historique complet des conteneurs au port</h3>
+    <p>Les enregistrements transférés restent conservés ici. Le transfert ne supprime jamais l'historique du port.</p>
+    <div class="filters"><input id="portHistorySearch" placeholder="Rechercher numéro ou compagnie"><select id="portHistoryStatus"><option value="all">Tous les états</option><option value="at_port">Au port</option><option value="transferred">Transféré vers IPSEN</option></select></div>
+    <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Entrée IPSEN</th><th>Délai</th><th>Statut</th></tr></thead><tbody id="portHistoryRows"></tbody></table></div>
+  `;
+  parent.appendChild(section);
+  const el=id=>section.querySelector("#"+id);
+  let records=[], companies=["MESSINA","CTN","MSC","AKKON","TUNISHIP"];
+  const dateKey=val=>String(val||"").slice(0,10);
+  const dayDiff=(a,b)=>{
+    if(!a||!b)return null;
+    const x=new Date(a+"T00:00:00Z"),y=new Date(b+"T00:00:00Z");
+    return Math.floor((y-x)/86400000);
+  };
+  const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Tunis",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  const safeText=v=>String(v??"—");
+  async function loadCompanies(){
+    const {data}=await sb.from("container_companies").select("name").order("name");
+    if(data)companies=[...new Set([...companies,...data.map(x=>String(x.name||"").trim().toUpperCase()).filter(Boolean)])];
+    el("portCompany").innerHTML='<option value="">Choisir une compagnie</option>'+companies.map(x=>`<option value="${x.replace(/"/g,"&quot;")}">${x}</option>`).join("");
+    el("portDashCompany").innerHTML='<option value="">Toutes les compagnies</option>'+companies.map(x=>`<option value="${x.replace(/"/g,"&quot;")}">${x}</option>`).join("");
+  }
+  async function refresh(){
+    const {data,error}=await sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,container_movement_id,created_at").order("created_at",{ascending:false}).limit(5000);
+    if(error){el("portMsg").textContent="Table container_port_tracking indisponible. Exécutez le SQL fourni. "+error.message;return;}
+    records=data||[];render();
+  }
+  function render(){
+    const now=today(),active=records.filter(r=>r.stage==="at_port");
+    const completed=records.filter(r=>r.stage==="transferred"&&r.transferred_at);
+    const ontime=completed.filter(r=>dayDiff(r.preavis_date,dateKey(r.transferred_at))<=3);
+    const late=completed.filter(r=>dayDiff(r.preavis_date,dateKey(r.transferred_at))>3);
+    const overdueActive=active.filter(r=>dayDiff(r.preavis_date,now)>3);
+    el("portNowCount").textContent=active.length;
+    el("portOnTimeCount").textContent=ontime.length;
+    el("portLateCount").textContent=late.length+overdueActive.length;
+    el("portOnTimeRate").textContent=completed.length?Math.round(ontime.length/completed.length*100)+"%":"—";
+    const from=el("portDashFrom").value,to=el("portDashTo").value,company=el("portDashCompany").value;
+    const scope=records.filter(r=>(!company||r.container_company===company)&&(!from||r.preavis_date>=from)&&(!to||r.preavis_date<=to));
+    const groups=new Map();
+    scope.forEach(r=>{if(!groups.has(r.container_company))groups.set(r.container_company,[]);groups.get(r.container_company).push(r);});
+    const perf=el("portPerformanceRows");perf.replaceChildren();
+    [...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([name,list])=>{
+      const done=list.filter(r=>r.stage==="transferred"&&r.transferred_at);
+      const waiting=list.filter(r=>r.stage==="at_port");
+      const good=done.filter(r=>dayDiff(r.preavis_date,dateKey(r.transferred_at))<=3);
+      const bad=done.filter(r=>dayDiff(r.preavis_date,dateKey(r.transferred_at))>3);
+      const delays=done.map(r=>dayDiff(r.preavis_date,dateKey(r.transferred_at))).filter(x=>x!==null);
+      const avg=delays.length?(delays.reduce((a,b)=>a+b,0)/delays.length).toFixed(1)+" j":"—";
+      const rate=done.length?Math.round(good.length/done.length*100)+"%":"—";
+      const tr=document.createElement("tr");
+      [name,list.length,done.length,waiting.length,good.length,bad.length,avg,rate].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});
+      perf.appendChild(tr);
+    });
+    if(!groups.size){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="Aucune donnée pour cette période.";tr.appendChild(td);perf.appendChild(tr);}
+    const activeRows=el("portActiveRows");activeRows.replaceChildren();
+    active.forEach(r=>{
+      const days=dayDiff(r.preavis_date,now),tr=document.createElement("tr");
+      [r.container_number,r.container_company,r.container_type+" pieds",r.preavis_date,r.port_entry_date,days===null?"—":days+" jour(s)",days>3?"Délai dépassé": "En attente"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);if(v==="Délai dépassé")td.style.color="#b91c1c";tr.appendChild(td);});
+      const action=document.createElement("td");
+      const btn=document.createElement("button");btn.type="button";btn.className="btn-green";btn.textContent="Transférer vers IPSEN";
+      btn.addEventListener("click",()=>transfer(r,btn));action.appendChild(btn);tr.appendChild(action);activeRows.appendChild(tr);
+    });
+    if(!active.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="Aucun conteneur actuellement au port.";tr.appendChild(td);activeRows.appendChild(tr);}
+    const q=el("portHistorySearch").value.trim().toLowerCase(),status=el("portHistoryStatus").value;
+    const history=records.filter(r=>(status==="all"||r.stage===status)&&(!q||[r.container_number,r.container_company].some(v=>String(v||"").toLowerCase().includes(q))));
+    const hist=el("portHistoryRows");hist.replaceChildren();
+    history.forEach(r=>{
+      const tr=document.createElement("tr"),delay=r.transferred_at?dayDiff(r.preavis_date,dateKey(r.transferred_at)):null;
+      [r.container_number,r.container_company,r.container_type+" pieds",r.preavis_date,r.port_entry_date,r.transferred_at?new Date(r.transferred_at).toLocaleString("fr-FR",{timeZone:"Africa/Tunis"}):"—",delay===null?"—":delay+" jour(s)",r.stage==="transferred"?"Transféré vers IPSEN":"Au port"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});
+      hist.appendChild(tr);
+    });
+    if(!history.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="Aucun historique.";tr.appendChild(td);hist.appendChild(tr);}
+  }
+  async function transfer(r,button){
+    const damage=window.prompt(`Dégâts sur ${r.container_number} à l'arrivée au parc IPSEN ? Tapez Oui ou Non :`,"Non");
+    if(damage===null)return;
+    if(!["oui","non"].includes(damage.trim().toLowerCase())){alert("Répondez Oui ou Non.");return;}
+    const truck=window.prompt("Matricule du camion qui a amené le conteneur au parc IPSEN :","");
+    if(truck===null)return;
+    if(!truck.trim()){alert("Le matricule du camion est obligatoire.");return;}
+    if(!confirm(`Confirmer le transfert de ${r.container_number} vers le parc IPSEN ?`))return;
+    button.disabled=true;
+    try{
+      const {data:userData}=await sb.auth.getUser();
+      const {data:movement,error:insertError}=await sb.from("container_movements").insert({
+        container_number:r.container_number,container_company:r.container_company,container_type:r.container_type,
+        has_damage:damage.trim().toLowerCase()==="oui"?"Oui":"Non",truck_registration:truck.trim(),
+        handled_by:"IPSEN",client_id:null,created_by:userData.user?.id
+      }).select("id").single();
+      if(insertError)throw insertError;
+      const {error:updateError}=await sb.from("container_port_tracking").update({
+        stage:"transferred",transferred_at:new Date().toISOString(),container_movement_id:movement.id
+      }).eq("id",r.id).eq("stage","at_port");
+      if(updateError)throw updateError;
+      el("portMsg").textContent=`${r.container_number} transféré au parc. L'historique du port est conservé.`;
+      await refresh();
+    }catch(err){el("portMsg").textContent="Transfert non confirmé : "+(err.message||"erreur Supabase");}
+    finally{button.disabled=false;}
+  }
+  el("portSave").addEventListener("click",async()=>{
+    const number=el("portNumber").value.trim().toUpperCase().replace(/\s+/g,"");
+    const company=el("portCompany").value,type=el("portType").value,preavis=el("portPreavis").value,gate=el("portGateIn").value;
+    if(!/^[A-Z]{4}[A-Z0-9]{7}$/.test(number)){el("portMsg").textContent="Numéro invalide : 4 lettres + 7 caractères.";return;}
+    if(!company||!preavis||!gate){el("portMsg").textContent="Complétez la compagnie, le préavis et la date d'entrée au port.";return;}
+    if(gate<preavis){el("portMsg").textContent="L'entrée au port ne peut pas précéder le préavis.";return;}
+    if(records.some(r=>r.container_number===number&&r.stage==="at_port")){el("portMsg").textContent="Ce conteneur est déjà dans la liste des conteneurs au port.";return;}
+    const btn=el("portSave");btn.disabled=true;
+    try{
+      const {data:userData}=await sb.auth.getUser();
+      const {error}=await sb.from("container_port_tracking").insert({container_number:number,container_company:company,container_type:type,preavis_date:preavis,port_entry_date:gate,stage:"at_port",created_by:userData.user?.id});
+      if(error)throw error;
+      el("portNumber").value="";el("portPreavis").value="";el("portGateIn").value="";
+      el("portMsg").textContent=`${number} enregistré au port.`;
+      await refresh();
+    }catch(err){el("portMsg").textContent="Enregistrement impossible : "+(err.message||"vérifiez SQL/RLS.");}
+    finally{btn.disabled=false;}
+  });
+  ["portDashFrom","portDashTo","portDashCompany","portHistorySearch","portHistoryStatus"].forEach(id=>el(id).addEventListener(id==="portHistorySearch"?"input":"change",render));
+  await loadCompanies();
+  await refresh();
+}
+
 async function addContainerModule(parent, clients, readOnly=false, isAdmin=false) {
   const section = document.createElement("section");
   section.className = "card"; section.style.marginTop = "20px";
@@ -2077,28 +2234,13 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       <div data-container-filter="todayIn" role="button" tabindex="0" style="background:#eef4fb;padding:14px;border-radius:10px;cursor:pointer"><small>Entrées aujourd'hui</small><h2 id="cTodayIn">—</h2></div>
       <div data-container-filter="todayOut" role="button" tabindex="0" style="background:#fff5e8;padding:14px;border-radius:10px;cursor:pointer"><small>Sorties aujourd'hui</small><h2 id="cTodayOut">—</h2></div>
     </div>
-    ${isAdmin ? `<section id="portStagePanel" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:16px;margin:16px 0">
-       <h3 style="margin-top:0">⚓ Conteneurs au port</h3>
-       <p>Enregistrez le préavis et l'entrée au port. À l'arrivée au parc IPSEN, transférez le conteneur directement vers l'entrée du parc.</p>
-       <div class="form-grid">
-         <div><label for="portContainerNumber">Numéro du conteneur *</label><input id="portContainerNumber" placeholder="Ex. MSKU1234567" maxlength="11"></div>
-         <div><label for="portContainerCompany">Compagnie *</label><select id="portContainerCompany"><option value="">Choisir une compagnie</option></select></div>
-         <div><label for="portContainerType">Type *</label><select id="portContainerType"><option value="40">40 pieds</option><option value="20">20 pieds</option><option value="45">45 pieds</option></select></div>
-         <div><label for="portPreavisDate">Date du préavis *</label><input id="portPreavisDate" type="date"></div>
-         <div><label for="portEntryDate">Date d'entrée au port *</label><input id="portEntryDate" type="date"></div>
-       </div>
-       <button id="savePortContainer" type="button" class="btn-green">＋ Enregistrer au port</button>
-       <p id="portStageMsg" role="status"></p>
-       <h3>Liste des conteneurs au port</h3>
-       <div class="table-wrap"><table><thead><tr><th>N° conteneur</th><th>Compagnie</th><th>Type</th><th>Préavis</th><th>Entrée au port</th><th>Action</th></tr></thead><tbody id="portContainerRows"><tr><td colspan="6">Chargement…</td></tr></tbody></table></div>
-     </section>` : ''}
-     ${readOnly ? '<p>Mode consultation seule : les entrées, sorties et suppressions sont désactivées.</p>' : `<h3>Nouvelle opération rapide</h3>
+    ${readOnly ? '<p>Mode consultation seule : les entrées, sorties et suppressions sont désactivées.</p>' : `<h3>Nouvelle opération rapide</h3>
     <label for="cNumber">Numéro du conteneur</label>
     <input id="cNumber" placeholder="Ex. MSKU1234567" autocomplete="off" autocapitalize="characters" autofocus>
     <label for="cType">Type de conteneur</label>
     <select id="cType" required><option value="40">40 pieds</option><option value="20">20 pieds</option><option value="45">45 pieds</option></select>
     <label for="cDamage">Dégâts à l’arrivée ?</label>
-    <select id="cDamage" required><option value="">Choisir Oui ou Non</option><option value="Non">Non</option><option value="Oui">Oui</option></select>
+    <select id="cDamage" required><option value="Non">Non</option><option value="Oui">Oui</option></select>
     <label for="cCompany">Compagnie du conteneur</label>
     <div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap">
       <select id="cCompany" style="flex:1;min-width:220px" required><option value="">Chargement des compagnies…</option></select>
@@ -2205,48 +2347,6 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     renderCompanyOptions("");
     if(error) el("cMsg").textContent="Liste locale affichée. Pour conserver les nouvelles compagnies, exécutez le SQL fourni dans Supabase.";
   }
-  async function refreshPortContainers(){
-    if(!el("portContainerRows"))return;
-    const tbody=el("portContainerRows");
-    const {data,error}=await sb.from("container_port").select("id,container_number,container_company,container_type,preavis_date,port_entry_date").order("port_entry_date",{ascending:false});
-    tbody.replaceChildren();
-    if(error){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.textContent="Table container_port indisponible. Exécutez le SQL fourni.";tr.appendChild(td);tbody.appendChild(tr);return;}
-    if(!data?.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.textContent="Aucun conteneur enregistré au port.";tr.appendChild(td);tbody.appendChild(tr);return;}
-    data.forEach(item=>{
-      const tr=document.createElement("tr");
-      [item.container_number,item.container_company,item.container_type+" pieds",item.preavis_date,item.port_entry_date].forEach(value=>{const td=document.createElement("td");td.textContent=value||"—";tr.appendChild(td);});
-      const action=document.createElement("td");
-      const transfer=document.createElement("button");transfer.type="button";transfer.className="btn-green";transfer.textContent="Transfert vers IPSEN";
-      transfer.addEventListener("click",()=>{
-        el("cNumber").value=item.container_number;el("cCompany").value=item.container_company;
-        el("cType").value=item.container_type;el("cDamage").value="";el("cTruck").value="";
-        section.dataset.pendingPortContainerId=item.id;
-        el("cMsg").textContent=`Transfert de ${item.container_number} : choisissez Oui ou Non pour les dégâts et saisissez le matricule du camion qui l'a amené au parc IPSEN.`;
-        section.querySelector("#containerMainContent").scrollIntoView({behavior:"smooth",block:"start"});el("cDamage").focus();
-      });
-      action.appendChild(transfer);
-      const remove=document.createElement("button");remove.type="button";remove.className="btn-red";remove.textContent="Supprimer";
-      remove.addEventListener("click",async()=>{if(!confirm(`Retirer ${item.container_number} de la liste du port ?`))return;remove.disabled=true;const {error:delError}=await sb.from("container_port").delete().eq("id",item.id);if(delError){alert("Suppression impossible : "+delError.message);remove.disabled=false;return;}await refreshPortContainers();});
-      action.appendChild(remove);tr.appendChild(action);tbody.appendChild(tr);
-    });
-  }
-  async function savePortContainer(){
-    const number=el("portContainerNumber")?.value.trim().toUpperCase().replace(/\s+/g,"");
-    const company=el("portContainerCompany")?.value||"",type=el("portContainerType")?.value||"";
-    const preavisDate=el("portPreavisDate")?.value||"",portEntryDate=el("portEntryDate")?.value||"",msg=el("portStageMsg");
-    if(!/^[A-Z]{4}[A-Z0-9]{7}$/.test(number||"")){msg.textContent="Vérifiez le numéro : 4 lettres + 7 caractères.";return;}
-    if(!company||!preavisDate||!portEntryDate){msg.textContent="Choisissez la compagnie, la date du préavis et la date d'entrée au port.";return;}
-    if(portEntryDate<preavisDate){msg.textContent="La date d'entrée au port ne peut pas précéder la date du préavis.";return;}
-    const button=el("savePortContainer");button.disabled=true;msg.textContent="Enregistrement au port…";
-    try{const user=(await sb.auth.getUser()).data.user;const {error}=await sb.from("container_port").insert({container_number:number,container_company:company,container_type:type,preavis_date:preavisDate,port_entry_date:portEntryDate,created_by:user?.id});if(error)throw error;
-      el("portContainerNumber").value="";el("portPreavisDate").value="";el("portEntryDate").value="";msg.textContent=`${number} enregistré au port.`;await refreshPortContainers();
-    }catch(err){msg.textContent="Enregistrement impossible : "+(err.message||"vérifiez la table container_port et les droits RLS.");}finally{button.disabled=false;}
-  }
-  el("savePortContainer")?.addEventListener("click",savePortContainer);
-  el("portContainerNumber")?.addEventListener("input",()=>{el("portContainerNumber").value=el("portContainerNumber").value.toUpperCase().replace(/\s+/g,"");});
-  if(el("portContainerCompany"))el("portContainerCompany").innerHTML='<option value="">Choisir une compagnie</option>'+companyNames.map(name=>`<option value="${name.replace(/"/g,"&quot;")}">${name}</option>`).join("");
-  await refreshPortContainers();
-
   async function addCompany() {
     const raw=window.prompt("Nom de la nouvelle compagnie :");
     if(raw===null) return;
@@ -2796,24 +2896,22 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
         if(active){el("cMsg").textContent="Ce conteneur est déjà enregistré dans le parc. Utilisez la sortie si nécessaire.";return;}
         const {error}=await sb.from("container_movements").insert({container_number:number,container_company:el("cCompany").value.trim(),container_type:el("cType").value,has_damage:el("cDamage").value,truck_registration:el("cTruck").value.trim(),handled_by:handledBy,intervention_code:handledBy==="TRANSALIA"?activeTransaliaIntervention.code:null,client_id:null,created_by:(await sb.auth.getUser()).data.user?.id});
         if(error)throw error;
-        const pendingPortId=section.dataset.pendingPortContainerId;
-        if(pendingPortId){
-          const {error:portDeleteError}=await sb.from("container_port").delete().eq("id",pendingPortId);
-          if(portDeleteError)el("cMsg").textContent=`Entrée IPSEN enregistrée, mais le conteneur reste dans la liste du port : ${portDeleteError.message}`;
-          else {delete section.dataset.pendingPortContainerId;await refreshPortContainers();}
-        }
-        if(!section.dataset.pendingPortContainerId)el("cMsg").textContent=`Entrée enregistrée pour ${number}. Date et heure générées automatiquement.`;
+        el("cMsg").textContent=`Entrée enregistrée pour ${number}. Date et heure générées automatiquement.`;
       }else{
         if(!active){el("cMsg").textContent="Aucune entrée ouverte trouvée pour ce numéro. Vérifiez le numéro ou enregistrez l'entrée.";return;}
-        const exitTruck=window.prompt("Matricule du camion qui récupère le conteneur à la sortie du parc IPSEN :");
+        const exitDamage=window.prompt("Dégâts constatés à la sortie ? Tapez Oui ou Non :","Non");
+        if(exitDamage===null)return;
+        const normalizedExitDamage=exitDamage.trim().toLowerCase();
+        if(!["oui","non"].includes(normalizedExitDamage)){el("cMsg").textContent="Réponse invalide : indiquez Oui ou Non pour les dégâts à la sortie.";return;}
+        const exitTruck=window.prompt("Matricule du camion / transporteur à la sortie :");
         if(exitTruck===null)return;
-        if(!exitTruck.trim()){el("cMsg").textContent="Veuillez saisir le matricule du camion qui récupère le conteneur.";return;}
+        if(!exitTruck.trim()){el("cMsg").textContent="Veuillez saisir le matricule du camion / transporteur à la sortie.";return;}
         const exitAt=new Date().toISOString();
-        const {error}=await sb.from("container_movements").update({exit_at:exitAt,exit_truck_registration:exitTruck.trim(),status:"sorti"}).eq("id",active.id).is("exit_at",null);
+        const {error}=await sb.from("container_movements").update({exit_at:exitAt,exit_has_damage:normalizedExitDamage==="oui"?"Oui":"Non",exit_truck_registration:exitTruck.trim(),status:"sorti"}).eq("id",active.id).is("exit_at",null);
         if(error)throw error;
-        el("cMsg").textContent=`Sortie enregistrée pour ${number}. Camion sortant : ${exitTruck.trim()}. Durée dans le parc : ${duration(active.entry_at,exitAt)}.`;
+        el("cMsg").textContent=`Sortie enregistrée pour ${number}. Dégâts à la sortie : ${normalizedExitDamage==="oui"?"Oui":"Non"}. Durée dans le parc : ${duration(active.entry_at,exitAt)}.`;
       }
-      el("cNumber").value="";if(action==="entry"){el("cTruck").value="";el("cCompany").value="";el("cDamage").value="";el("cType").value="40";}el("cNumber").focus();await refresh();
+      el("cNumber").value="";if(action==="entry"){el("cTruck").value="";el("cCompany").value="";el("cDamage").value="Non";el("cType").value="40";}el("cNumber").focus();await refresh();
     }catch(err){el("cMsg").textContent="Erreur d'enregistrement : "+(err.message||"vérifiez la table et les autorisations Supabase.");}
     finally{el("cEntry").disabled=el("cExit").disabled=false;}
   }
