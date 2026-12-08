@@ -711,7 +711,7 @@ async function loadPortal(user, profile) {
 
   if (isExploitant) {
     panel.querySelector("h1").textContent = "Espace Exploitant";
-    panel.querySelector("p").textContent = "Accès réservé à la saisie des conteneurs au port. Vos enregistrements sont associés automatiquement à votre compte.";
+    panel.querySelector("p").textContent = "Accès Exploitant : consultez tous les conteneurs au port et leur historique, y compris ceux enregistrés par les autres exploitants. Chaque nouvel enregistrement reste associé automatiquement au compte de son auteur.";
     panel.querySelector("#stockManagementView")?.classList.add("hide");
     panel.querySelector("#containerManagementView")?.classList.add("hide");
     panel.querySelectorAll(".section-nav-button, .dashboard-button, button[id^='show']").forEach(b=>b.remove());
