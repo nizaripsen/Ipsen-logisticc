@@ -2135,6 +2135,8 @@ async function addContainerPortModule(parent) {
   };
   const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Tunis",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const safeText=v=>String(v??"—");
+  const {data:portAuthData}=await sb.auth.getUser();
+  const portCurrentUserId=portAuthData.user?.id||null;
   async function loadCompanies(){
     const {data}=await sb.from("container_companies").select("name").order("name");
     if(data)companies=[...new Set([...companies,...data.map(x=>String(x.name||"").trim().toUpperCase()).filter(Boolean)])];
@@ -2142,7 +2144,7 @@ async function addContainerPortModule(parent) {
     el("portDashCompany").innerHTML='<option value="">Toutes les compagnies</option>'+companies.map(x=>`<option value="${x.replace(/"/g,"&quot;")}">${x}</option>`).join("");
   }
   async function refresh(){
-    const {data,error}=await sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,container_movement_id,created_at,created_by_email").order("created_at",{ascending:false}).limit(5000);
+    const {data,error}=await sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,container_movement_id,created_at,created_by_email,created_by").order("created_at",{ascending:false}).limit(5000);
     if(error){el("portMsg").textContent="Table container_port_tracking indisponible. Exécutez le SQL fourni. "+error.message;return;}
     records=data||[];render();
   }
@@ -2180,7 +2182,13 @@ async function addContainerPortModule(parent) {
       [r.container_number,r.container_company,r.container_type+" pieds",r.preavis_date,r.port_entry_date,days===null?"—":days+" jour(s)",r.created_by_email||"—",days>3?"Délai dépassé": "En attente"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);if(v==="Délai dépassé")td.style.color="#b91c1c";tr.appendChild(td);});
       const action=document.createElement("td");
       const btn=document.createElement("button");btn.type="button";btn.className="btn-green";btn.textContent="Transférer vers IPSEN";
-      btn.addEventListener("click",()=>transfer(r,btn));action.appendChild(btn);tr.appendChild(action);activeRows.appendChild(tr);
+      btn.addEventListener("click",()=>transfer(r,btn));action.appendChild(btn);
+      if(r.created_by===portCurrentUserId){
+        const del=document.createElement("button");del.type="button";del.className="btn-light";del.textContent="Supprimer";
+        del.style.cssText="margin-left:6px;color:#b91c1c;border:1px solid #fecaca";
+        del.addEventListener("click",()=>deletePortRecord(r,del));action.appendChild(del);
+      }
+      tr.appendChild(action);activeRows.appendChild(tr);
     });
     if(!active.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="Aucun conteneur actuellement au port.";tr.appendChild(td);activeRows.appendChild(tr);}
     const q=el("portHistorySearch").value.trim().toLowerCase(),status=el("portHistoryStatus").value;
@@ -2192,6 +2200,20 @@ async function addContainerPortModule(parent) {
       hist.appendChild(tr);
     });
     if(!history.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent="Aucun historique.";tr.appendChild(td);hist.appendChild(tr);}
+  }
+  async function deletePortRecord(r,button){
+    if(r.stage!=="at_port"){el("portMsg").textContent="Seuls les conteneurs encore au port peuvent être supprimés.";return;}
+    if(!window.confirm(`Supprimer définitivement l'enregistrement du conteneur ${r.container_number} ? Cette action est irréversible.`))return;
+    button.disabled=true;button.textContent="Suppression…";
+    try{
+      const {error}=await sb.from("container_port_tracking").delete().eq("id",r.id).eq("stage","at_port");
+      if(error)throw error;
+      el("portMsg").textContent=`Enregistrement de ${r.container_number} supprimé du port.`;
+      await refresh();
+    }catch(err){
+      el("portMsg").textContent="Suppression impossible : "+(err.message||"vérifiez les droits RLS.");
+      button.disabled=false;button.textContent="Supprimer";
+    }
   }
   async function transfer(r,button){
     const damage=window.prompt(`Dégâts sur ${r.container_number} à l'arrivée au parc IPSEN ? Tapez Oui ou Non :`,"Non");
