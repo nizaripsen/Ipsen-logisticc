@@ -1211,6 +1211,7 @@ async function loadPortal(user, profile) {
   if (isAdmin || isStaff) {
     await addContainerModule(panel, clients, isStaff, isAdmin);
     if (isAdmin) {
+      await addContainerPortModule(panel);
       await addContainerTrackingModule(panel);
       await addVacantLocationsDashboard(panel);
       await addExitRequestsModule(panel, clientNames);
@@ -1237,6 +1238,7 @@ async function loadPortal(user, profile) {
     stockBtn.addEventListener("click",()=>showSection("stock"));
     panel.querySelector("#showInteriorStockSection")?.addEventListener("click",()=>showSection("interior"));
     containersBtn.addEventListener("click",()=>showSection("containers"));
+    panel.querySelector("#showPortContainersSection")?.addEventListener("click",()=>showSection("port"));
     panel.querySelector("#showTrackingDashboard")?.addEventListener("click",()=>showSection("tracking"));
     panel.querySelector("#showVacantLocationsSection")?.addEventListener("click",()=>{showSection("vacant");panel.querySelector("#refreshVacantLocations")?.click();});
     bonsBtn?.addEventListener("click",()=>showSection("bons"));
