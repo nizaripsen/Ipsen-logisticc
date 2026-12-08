@@ -682,7 +682,7 @@ function makePanel(title, admin, staff=false) {
   <div id="stockManagementView" class="${admin?'hide':''}">
   <div id="stats" class="stats-grid"><div class="stat">Chargement des indicateurs…</div></div>
   ${admin?`<section id="importExcelPanel" class="hide" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:18px;border-radius:14px;margin:18px 0"><h3>📥 Importer les escales depuis Excel</h3><p>Colonnes reconnues : Client, ESC, RUB, Date d'entrée, Nombre de colis, Poids brut (kg). Le nom du client dans Excel est facultatif si vous choisissez un client par défaut ci-dessous.</p><label for="importDefaultClient">Client par défaut (si le fichier ne contient pas le client)</label><select id="importDefaultClient"><option value="">Choisir un client par défaut</option></select><label for="importExcelFile">Fichier Excel (.xlsx, .xls) ou CSV</label><input id="importExcelFile" type="file" accept=".xlsx,.xls,.csv" /><div class="form-actions"><button id="previewExcelBtn" type="button">Vérifier le fichier</button><button id="runExcelImportBtn" type="button" class="btn-green" disabled>Importer les escales valides</button><button id="cancelExcelImportBtn" type="button" class="btn-light">Fermer</button></div><p id="importExcelMsg" role="status"></p><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Ligne Excel</th><th>Client</th><th>ESC</th><th>RUB</th><th>Date entrée</th><th>Colis</th><th>Poids brut</th><th>Résultat</th></tr></thead><tbody id="importExcelRows"><tr><td colspan="8">Choisissez un fichier puis cliquez sur « Vérifier le fichier ».</td></tr></tbody></table></div></section>`:''}
-  ${admin?`<section id="accountCreationPanel" class="hide" style="background:#fffaf0;border:1px solid #fed7aa;padding:18px;border-radius:14px;margin:18px 0"><h3>👤 Créer un compte IPSEN</h3><p>Créer un accès Client ou Staff. Le mot de passe temporaire sera communiqué séparément à la personne concernée.</p><form id="accountCreationForm"><div class="form-grid"><div><label for="newAccountRole">Type de compte *</label><select id="newAccountRole" required><option value="client">Client</option><option value="staff">Staff</option></select></div><div><label for="newAccountName">Nom / Société *</label><input id="newAccountName" required placeholder="Nom du client ou du collaborateur"></div><div><label for="newAccountEmail">Adresse e-mail de connexion *</label><input id="newAccountEmail" type="email" required placeholder="exemple@ipsenlogistics.com"></div><div><label for="newAccountPassword">Mot de passe temporaire *</label><input id="newAccountPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Minimum 8 caractères"></div><div id="newAccountClientWrap"><label for="newAccountClient">Client extérieur associé *</label><select id="newAccountClient"><option value="">Choisir un client extérieur</option></select></div><div id="newAccountInteriorClientWrap"><label for="newAccountInteriorClient">Client intérieur associé</label><select id="newAccountInteriorClient"><option value="">Aucun client intérieur</option></select></div></div><div class="form-actions"><button type="submit" class="btn-green" id="createAccountSubmit">Créer le compte</button><button type="button" class="btn-light" id="cancelAccountCreation">Annuler</button></div><p id="accountCreationMsg" role="status" aria-live="polite"></p></form></section>`:''}
+  ${admin?`<section id="accountCreationPanel" class="hide" style="background:#fffaf0;border:1px solid #fed7aa;padding:18px;border-radius:14px;margin:18px 0"><h3>👤 Créer un compte IPSEN</h3><p>Créer un accès Client, Staff ou Exploitant. Un Exploitant accède uniquement à la saisie et au suivi de ses conteneurs au port.</p><form id="accountCreationForm"><div class="form-grid"><div><label for="newAccountRole">Type de compte *</label><select id="newAccountRole" required><option value="client">Client</option><option value="staff">Staff</option><option value="exploitant">Exploitant — saisie conteneurs au port</option></select></div><div><label for="newAccountName">Nom / Société *</label><input id="newAccountName" required placeholder="Nom du client ou du collaborateur"></div><div><label for="newAccountEmail">Adresse e-mail de connexion *</label><input id="newAccountEmail" type="email" required placeholder="exemple@ipsenlogistics.com"></div><div><label for="newAccountPassword">Mot de passe temporaire *</label><input id="newAccountPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Minimum 8 caractères"></div><div id="newAccountClientWrap"><label for="newAccountClient">Client extérieur associé *</label><select id="newAccountClient"><option value="">Choisir un client extérieur</option></select></div><div id="newAccountInteriorClientWrap"><label for="newAccountInteriorClient">Client intérieur associé</label><select id="newAccountInteriorClient"><option value="">Aucun client intérieur</option></select></div></div><div class="form-actions"><button type="submit" class="btn-green" id="createAccountSubmit">Créer le compte</button><button type="button" class="btn-light" id="cancelAccountCreation">Annuler</button></div><p id="accountCreationMsg" role="status" aria-live="polite"></p></form></section>`:''}
   ${admin?`<section id="passwordManagementPanel" class="hide" style="background:#f0f7ff;border:1px solid #bfdbfe;padding:18px;border-radius:14px;margin:18px 0"><h3>🔑 Gestion des comptes et mots de passe</h3><p>Choisissez un compte Client ou Staff, saisissez un nouveau mot de passe (8 caractères minimum), puis enregistrez.</p><div class="form-actions"><button id="refreshPortalAccounts" type="button" class="btn-light">↻ Actualiser les comptes</button></div><p id="passwordManagementMsg" role="status" aria-live="polite"></p><div class="table-wrap"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Type</th><th>Client associé</th><th>Nouveau mot de passe</th><th>Action</th></tr></thead><tbody id="portalAccountsRows"><tr><td colspan="6">Cliquez sur « Actualiser les comptes ».</td></tr></tbody></table></div></section>`:''}
   ${admin?`<section id="newEscaleForm" class="hide" style="background:#f8fbff;border:1px solid #dbeafe;padding:18px;border-radius:14px;margin:18px 0"><h3>＋ Créer une nouvelle escale</h3><form id="escaleForm"><div class="form-grid"><div><label for="eClient">Client *</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="eClient" required style="flex:1;min-width:190px"><option value="">Choisir un client</option></select><button id="addClientBtn" type="button" class="btn-light" style="white-space:nowrap">＋ Ajouter un client</button></div></div><div><label for="eEsc">Numéro d'escale (ESC) *</label><input id="eEsc" required placeholder="Ex. ESC-2026-001"></div><div><label for="eRub">Référence (RUB)</label><input id="eRub" placeholder="Référence / désignation"></div><div><label for="eDate">Date d'entrée *</label><input id="eDate" type="date" required></div><div><label for="eColis">Nombre de colis</label><input id="eColis" type="number" min="0" step="1" value="0"></div><div><label for="ePoids">Poids brut (kg)</label><input id="ePoids" type="number" min="0" step="0.01" value="0"></div><div><label for="eEmplacement">Zone</label><select id="eEmplacement"><option value="">Choisir une zone</option><option>Zone 1</option><option>Zone 2</option><option>Zone 3</option><option>1W</option><option>3W</option><option>B</option></select></div><div style="grid-column:1/-1;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px"><strong>📍 Espaces libérés disponibles</strong><p id="freePlaceHint" style="margin:6px 0;color:#475569">Chargement des espaces libérés…</p><label for="eFreePlace">Suggestion selon le nombre de colis</label><select id="eFreePlace"><option value="">Aucun espace sélectionné — choisir manuellement la zone</option></select></div></div><div class="form-actions"><button type="submit" class="btn-green" id="saveEscale">Enregistrer l'escale</button><button type="button" class="btn-light" id="cancelEscale">Annuler</button></div><p id="eMsg" role="status"></p></form></section>`:''}
   ${admin?`<section id="dailyEscaleReport" style="background:#f8fafc;border:1px solid #cbd5e1;padding:18px;border-radius:14px;margin:18px 0"><h3>📅 État des escales par date</h3><div class="form-actions" style="align-items:end"><div><label for="reportStartDate">Date début</label><input id="reportStartDate" type="date"></div><div><label for="reportEndDate">Date fin</label><input id="reportEndDate" type="date"></div><button id="runDailyReport" type="button" class="btn-green">Rechercher</button><button id="printDailyReport" type="button" class="btn-light">📄 Exporter PDF</button></div><div id="dailyReportResults" aria-live="polite"><p>Choisissez une période puis cliquez sur Rechercher.</p></div></section>`:''}
@@ -699,14 +699,34 @@ async function loadPortal(user, profile) {
   message.textContent = "";
   const isAdmin = profile.role === "admin";
   const isStaff = profile.role === "staff";
+  const isExploitant = profile.role === "exploitant";
   // Restriction spéciale à Tarek uniquement : Dalel et les autres staff gardent leurs accès habituels.
   const isTarek = (user.email || "").toLowerCase() === "t.beldi@gmail.com";
-  if (!isAdmin && !isStaff && !profile.client_id) {
+  if (!isAdmin && !isStaff && !isExploitant && !profile.client_id) {
     message.textContent = "Votre compte n'est pas associé à un client. Contactez IPSEN Logistics.";
     form.style.display = "block"; await sb.auth.signOut(); return;
   }
   const panel = makePanel(isAdmin ? "Dashboard Admin" : (isStaff ? "Espace interne — consultation seule" : "Espace Client"), isAdmin, isStaff);
   if (isStaff) panel.querySelector("#showSubcontractorPointageSection")?.remove();
+
+  if (isExploitant) {
+    panel.querySelector("h1").textContent = "Espace Exploitant";
+    panel.querySelector("p").textContent = "Accès réservé à la saisie des conteneurs au port. Vos enregistrements sont associés automatiquement à votre compte.";
+    panel.querySelector("#stockManagementView")?.classList.add("hide");
+    panel.querySelector("#containerManagementView")?.classList.add("hide");
+    panel.querySelectorAll(".section-nav-button, .dashboard-button, button[id^='show']").forEach(b=>b.remove());
+    const portShortcut=document.createElement("button");
+    portShortcut.type="button";portShortcut.className="section-nav-button btn-light";
+    portShortcut.style.cssText="min-height:105px;padding:22px 18px;font-size:22px;border-radius:16px;white-space:normal;margin:12px 0";
+    portShortcut.textContent="⚓ Conteneurs au port";
+    const nav=panel.querySelector(".dashboard-grid")||panel.querySelector(".dashboard-menu")||panel.querySelector("#dashboardMenu")||panel;
+    nav.prepend(portShortcut);
+    await addContainerPortModule(panel);
+    const portView=panel.querySelector("#containerPortManagementView");
+    portView?.classList.remove("hide");
+    portShortcut.addEventListener("click",()=>portView?.scrollIntoView({behavior:"smooth",block:"start"}));
+    return;
+  }
 
   const stats = panel.querySelector("#stats");
   let clients = [], records = [];
@@ -820,7 +840,7 @@ async function loadPortal(user, profile) {
         const {data,error}=await sb.functions.invoke("create-portal-account",{body:{role,name,email,password,client_id,interior_client_id},headers:{Authorization:`Bearer ${session.access_token}`}});
         if(error) throw new Error(error.message||"Erreur lors de la création.");
         if(data?.error) throw new Error(data.error);
-        accountMsg.textContent=`Compte créé avec succès : ${data.email} (${role === "client" ? "Client" : "Staff"}).`;
+        accountMsg.textContent=`Compte créé avec succès : ${data.email} (${role === "client" ? "Client" : role === "exploitant" ? "Exploitant" : "Staff"}).`;
         accountForm.reset();syncAccountRole();
       } catch(err) { accountMsg.textContent="Échec : "+(err.message||"Erreur inconnue")+(err.context?.json?.error?" — "+err.context.json.error:""); }
       finally { submit.disabled=false; }
@@ -2098,11 +2118,11 @@ async function addContainerPortModule(parent) {
     </div>
     <div class="table-wrap"><table><thead><tr><th>Compagnie</th><th>Total préavis</th><th>Entrés IPSEN</th><th>En attente</th><th>≤ 3 jours</th><th>> 3 jours</th><th>Délai moyen</th><th>Respect objectif</th></tr></thead><tbody id="portPerformanceRows"><tr><td colspan="8">Chargement…</td></tr></tbody></table></div>
     <h3>Liste des conteneurs actuellement au port</h3>
-    <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Délai écoulé</th><th>État</th><th>Action</th></tr></thead><tbody id="portActiveRows"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Délai écoulé</th><th>Saisi par</th><th>État</th><th>Action</th></tr></thead><tbody id="portActiveRows"></tbody></table></div>
     <h3>Historique complet des conteneurs au port</h3>
     <p>Les enregistrements transférés restent conservés ici. Le transfert ne supprime jamais l'historique du port.</p>
     <div class="filters"><input id="portHistorySearch" placeholder="Rechercher numéro ou compagnie"><select id="portHistoryStatus"><option value="all">Tous les états</option><option value="at_port">Au port</option><option value="transferred">Transféré vers IPSEN</option></select></div>
-    <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Entrée IPSEN</th><th>Délai</th><th>Statut</th></tr></thead><tbody id="portHistoryRows"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Entrée IPSEN</th><th>Délai</th><th>Saisi par</th><th>Statut</th></tr></thead><tbody id="portHistoryRows"></tbody></table></div>
   `;
   parent.appendChild(section);
   const el=id=>section.querySelector("#"+id);
@@ -2122,7 +2142,7 @@ async function addContainerPortModule(parent) {
     el("portDashCompany").innerHTML='<option value="">Toutes les compagnies</option>'+companies.map(x=>`<option value="${x.replace(/"/g,"&quot;")}">${x}</option>`).join("");
   }
   async function refresh(){
-    const {data,error}=await sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,container_movement_id,created_at").order("created_at",{ascending:false}).limit(5000);
+    const {data,error}=await sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,container_movement_id,created_at,created_by_email").order("created_at",{ascending:false}).limit(5000);
     if(error){el("portMsg").textContent="Table container_port_tracking indisponible. Exécutez le SQL fourni. "+error.message;return;}
     records=data||[];render();
   }
@@ -2157,7 +2177,7 @@ async function addContainerPortModule(parent) {
     const activeRows=el("portActiveRows");activeRows.replaceChildren();
     active.forEach(r=>{
       const days=dayDiff(r.preavis_date,now),tr=document.createElement("tr");
-      [r.container_number,r.container_company,r.container_type+" pieds",r.preavis_date,r.port_entry_date,days===null?"—":days+" jour(s)",days>3?"Délai dépassé": "En attente"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);if(v==="Délai dépassé")td.style.color="#b91c1c";tr.appendChild(td);});
+      [r.container_number,r.container_company,r.container_type+" pieds",r.preavis_date,r.port_entry_date,days===null?"—":days+" jour(s)",r.created_by_email||"—",days>3?"Délai dépassé": "En attente"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);if(v==="Délai dépassé")td.style.color="#b91c1c";tr.appendChild(td);});
       const action=document.createElement("td");
       const btn=document.createElement("button");btn.type="button";btn.className="btn-green";btn.textContent="Transférer vers IPSEN";
       btn.addEventListener("click",()=>transfer(r,btn));action.appendChild(btn);tr.appendChild(action);activeRows.appendChild(tr);
@@ -2168,10 +2188,10 @@ async function addContainerPortModule(parent) {
     const hist=el("portHistoryRows");hist.replaceChildren();
     history.forEach(r=>{
       const tr=document.createElement("tr"),delay=r.transferred_at?dayDiff(r.preavis_date,dateKey(r.transferred_at)):null;
-      [r.container_number,r.container_company,r.container_type+" pieds",r.preavis_date,r.port_entry_date,r.transferred_at?new Date(r.transferred_at).toLocaleString("fr-FR",{timeZone:"Africa/Tunis"}):"—",delay===null?"—":delay+" jour(s)",r.stage==="transferred"?"Transféré vers IPSEN":"Au port"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});
+      [r.container_number,r.container_company,r.container_type+" pieds",r.preavis_date,r.port_entry_date,r.transferred_at?new Date(r.transferred_at).toLocaleString("fr-FR",{timeZone:"Africa/Tunis"}):"—",delay===null?"—":delay+" jour(s)",r.created_by_email||"—",r.stage==="transferred"?"Transféré vers IPSEN":"Au port"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});
       hist.appendChild(tr);
     });
-    if(!history.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="Aucun historique.";tr.appendChild(td);hist.appendChild(tr);}
+    if(!history.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent="Aucun historique.";tr.appendChild(td);hist.appendChild(tr);}
   }
   async function transfer(r,button){
     const damage=window.prompt(`Dégâts sur ${r.container_number} à l'arrivée au parc IPSEN ? Tapez Oui ou Non :`,"Non");
