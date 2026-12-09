@@ -2315,8 +2315,18 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       <div><label for="cDateTo">Date fin</label><input id="cDateTo" type="date"></div>
       <div><label for="cStatusFilter">Type de mouvement</label><select id="cStatusFilter"><option value="all">Tous les mouvements</option><option value="entry">Entrées</option><option value="exit">Sorties</option><option value="inside">Dans le parc</option></select></div>
     </div>
+    <div id="dossierLookupPanel" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:14px;margin:12px 0">
+      <strong style="display:block;margin-bottom:6px;color:#17466b">📁 Recherche groupée par N° dossier</strong>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="cDossierLookup" list="cDossierSuggestions" style="flex:1 1 240px;min-width:0;margin:0" placeholder="Commencez à taper un N° dossier…" aria-label="Afficher les conteneurs par numéro de dossier"><datalist id="cDossierSuggestions"></datalist>
+        <button id="cDossierApply" type="button" class="btn-green">Afficher les conteneurs</button>
+        <button id="cPrintDossier" type="button" class="btn-green">🖨 Imprimer fiche dossier</button>
+        <button id="cDossierClear" type="button" class="btn-light">Effacer le filtre dossier</button>
+      </div>
+      <small id="cDossierInfo" style="display:block;margin-top:7px;color:#475569">Tapez quelques chiffres : les numéros de dossier déjà enregistrés seront proposés automatiquement. Sélectionnez un dossier puis affichez ou imprimez sa fiche avec le statut de chaque conteneur.</small>
+    </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
-      <input id="cSearch" style="flex:1;min-width:220px" placeholder="Rechercher : N° conteneur, N° dossier, compagnie, statut…" aria-label="Recherche rapide dans tous les mouvements">
+      <input id="cSearch" style="flex:1;min-width:220px" placeholder="Recherche rapide : N° conteneur, compagnie, statut…" aria-label="Recherche rapide dans tous les mouvements">
       <button id="cPrintFiltered" type="button" class="btn-light">Imprimer la liste</button>
       <button id="cPrintSelectedTransalia" type="button" class="btn-green">☑️ Générer le bon TRANSALIA (sélection)</button>
       <button id="cPrintTodayByCompany" type="button" class="btn-green">📄 Sorties du jour — par compagnie</button>
@@ -2368,6 +2378,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
   let activeTransaliaIntervention = null;
   try { activeTransaliaIntervention = JSON.parse(localStorage.getItem("ipsen_transalia_intervention") || "null"); } catch (_) {}
   let containerQuickFilter="";
+  let dossierLookupFilter="";
   let lastFilteredMovements = [];
   const selectedTransaliaIds = new Set();
   section.querySelectorAll("[data-container-filter]").forEach(card=>{
@@ -2751,6 +2762,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     const {data,error}=await sb.from("container_movements").select("id,container_number,container_company,container_type,has_damage,exit_has_damage,truck_registration,exit_truck_registration,entry_at,exit_at,notes,status,handled_by,intervention_code,dossier_number").order("entry_at",{ascending:false}).limit(500);
     if(error){el("cMsg").textContent="Tableau conteneurs indisponible. Exécutez le script SQL fourni et vérifiez les droits RLS."; return;}
     movements=data||[];
+    updateDossierSuggestions();
     await refreshReturnBons();
     const today=new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Tunis", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
     el("cInside").textContent=movements.filter(x=>!x.exit_at).length;
@@ -2760,6 +2772,25 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     renderTransaliaArchive();
     updateTransaliaInterventionUI();
   }
+  function updateDossierSuggestions(){
+    const list=el("cDossierSuggestions"); if(!list)return;
+    const values=[...new Set(movements.map(m=>String(m.dossier_number||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr",{numeric:true}));
+    list.replaceChildren(...values.map(value=>{const option=document.createElement("option");option.value=value;return option;}));
+  }
+  function printDossierSheet(){
+    const value=el("cDossierLookup")?.value.trim();
+    if(!value){alert("Choisissez ou saisissez un numéro de dossier.");el("cDossierLookup")?.focus();return;}
+    const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+    const list=movements.filter(m=>norm(m.dossier_number)===norm(value)).sort((a,b)=>new Date(a.entry_at||0)-new Date(b.entry_at||0));
+    if(!list.length){alert("Aucun conteneur trouvé pour le dossier "+value);return;}
+    const esc=v=>String(v??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+    const cards=list.map((m,i)=>{const returned=!!m.exit_at;return `<article class="container-card"><div class="num">${i+1}. ${esc(m.container_number)}</div><div class="state ${returned?'returned':'inside'}">${returned?'RESTITUÉE / SORTIE':'ENCORE AU PARC'}</div><div class="details"><span><b>Compagnie :</b> ${esc(m.container_company||'—')}</span><span><b>Type :</b> ${esc(m.container_type?m.container_type+' pieds':'—')}</span><span><b>Entrée :</b> ${esc(formatDate(m.entry_at))}</span><span><b>Sortie :</b> ${esc(m.exit_at?formatDate(m.exit_at):'—')}</span><span><b>Matricule entrée :</b> ${esc(m.truck_registration||'—')}</span><span><b>Matricule sortie :</b> ${esc(m.exit_truck_registration||'—')}</span></div></article>`;}).join('');
+    const inside=list.filter(m=>!m.exit_at).length, returned=list.length-inside;
+    const w=window.open('','_blank','width=900,height=1100'); if(!w){alert('Autorisez les fenêtres pop-up pour imprimer.');return;}
+    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>IPSEN - Dossier ${esc(value)}</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#17324d;margin:0;padding:12mm}.sheet{border:2px solid #173f65;border-radius:10px;padding:10mm}.brand{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #d9e7f4;padding-bottom:12px}.logo{font-size:30px;font-weight:900;letter-spacing:2px;color:#073b70}.logo small{display:block;font-size:10px;letter-spacing:3px;color:#64809b}.title{text-align:center;background:#082f63;color:#fff;padding:14px;margin:18px 0;border-radius:7px;font-size:20px}.summary{display:flex;justify-content:space-around;background:#edf5fc;padding:12px;border-radius:7px;margin-bottom:16px}.container-card{border:1px solid #cbd8e5;border-radius:8px;padding:12px;margin:10px 0;break-inside:avoid}.num{font-size:16px;font-weight:800;margin-bottom:8px}.state{font-weight:800;padding:6px 9px;border-radius:5px;display:inline-block;font-size:11px}.inside{background:#fef3c7;color:#92400e}.returned{background:#dcfce7;color:#166534}.details{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:12px}.foot{margin-top:22px;text-align:right;color:#64748b;font-size:11px}.print{display:block;margin:16px auto;padding:10px 20px;background:#075db5;color:white;border:0;border-radius:6px}@page{size:A4;margin:10mm}@media print{body{padding:0}.print{display:none}}</style></head><body><div class="sheet"><header class="brand"><div class="logo">IPSEN<small>LOGISTICS</small></div><div><b>ÉTAT DU PARC</b><br><small>${new Date().toLocaleDateString('fr-FR')}</small></div></header><h1 class="title">SUIVI DES CONTENEURS — DOSSIER ${esc(value)}</h1><div class="summary"><span>Total : <b>${list.length}</b></span><span>Encore au parc : <b>${inside}</b></span><span>Restitués : <b>${returned}</b></span></div>${cards}<div class="foot">IPSEN LOGISTICS — Document généré le ${new Date().toLocaleString('fr-FR')}</div></div><button class="print" onclick="window.print()">Imprimer</button></body></html>`);
+    w.document.close();
+  }
+  el("cPrintDossier")?.addEventListener("click",printDossierSheet);
   function updateSelectedTransaliaButton(){
     const b=el("cPrintSelectedTransalia");
     if(b)b.textContent=`☑️ Générer le bon TRANSALIA (${selectedTransaliaIds.size})`;
@@ -2785,6 +2816,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     const filtered=movements.filter(x=>{
       const matchesQuick=!containerQuickFilter||(containerQuickFilter==="inside"?!x.exit_at:containerQuickFilter==="todayIn"?tunisDateKey(x.entry_at)===today:containerQuickFilter==="todayOut"?tunisDateKey(x.exit_at)===today:false);
       if(!matchesQuick)return false;
+      if(dossierLookupFilter && !normalizeSearch(x.dossier_number).includes(dossierLookupFilter))return false;
       if(statusFilter==="entry" && !x.entry_at)return false;
       if(statusFilter==="exit" && !x.exit_at)return false;
       if(statusFilter==="inside" && x.exit_at)return false;
@@ -2852,6 +2884,8 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       tr.appendChild(actionCell); tbody.appendChild(tr);
     });
     el("cCount").textContent=`${filtered.length} mouvement(s) affiché(s) — ${selectedTransaliaIds.size} sélectionné(s) pour TRANSALIA`;
+    const dossierInfo=el("cDossierInfo");
+    if(dossierInfo)dossierInfo.textContent=dossierLookupFilter?`${filtered.length} conteneur(s) trouvé(s) pour le dossier « ${el("cDossierLookup").value.trim()} ». Les filtres de date/statut et la recherche rapide restent également actifs.`:"Tapez quelques chiffres : les numéros de dossier déjà enregistrés seront proposés automatiquement. Sélectionnez un dossier puis affichez ou imprimez sa fiche avec le statut de chaque conteneur.";
     updateSelectedTransaliaButton();
   }
   async function editDossierNumber(movement,button){
@@ -2953,6 +2987,16 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     }
   }
   el("cSearch").addEventListener("input",renderRows);
+  const applyDossierLookup=()=>{
+    const value=el("cDossierLookup").value.trim();
+    if(!value){alert("Saisissez un numéro de dossier.");el("cDossierLookup").focus();return;}
+    dossierLookupFilter=normalizeDossierLookup(value);
+    renderRows();
+  };
+  function normalizeDossierLookup(value){return String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
+  el("cDossierApply")?.addEventListener("click",applyDossierLookup);
+  el("cDossierLookup")?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();applyDossierLookup();}});
+  el("cDossierClear")?.addEventListener("click",()=>{dossierLookupFilter="";el("cDossierLookup").value="";renderRows();});
   // Saisie manuelle prioritaire : pas de chargement ni d'attente OCR.
   if (!readOnly) {
     el("cNumber").addEventListener("input", () => {
@@ -3000,6 +3044,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
   ["cSearch","cDateFrom","cDateTo","cStatusFilter"].forEach(id=>el(id)?.addEventListener(id==="cSearch"?"input":"change",renderRows));
   el("cResetFilters")?.addEventListener("click",()=>{
     el("cSearch").value=""; el("cDateFrom").value=""; el("cDateTo").value="";
+    el("cDossierLookup").value=""; dossierLookupFilter="";
     el("cStatusFilter").value="all"; containerQuickFilter=""; renderRows();
   });
   el("cPrintTodayByCompany")?.addEventListener("click",()=>{
