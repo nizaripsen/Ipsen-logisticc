@@ -376,22 +376,27 @@ footer{padding:10px!important}
 
 </style>
   <style id="ipsen-container-responsive-dossier">
-
-  /* Regrouper les actions par conteneur dans un seul menu compact */
-  #containerManagementView .container-action-menu{position:relative;display:inline-block;min-width:92px;font-size:12px;z-index:2}
-  #containerManagementView .container-action-menu>summary{list-style:none;cursor:pointer;background:#0f766e;color:#fff;border-radius:7px;padding:9px 12px;font-weight:700;text-align:center;white-space:nowrap;box-shadow:0 2px 5px #00000018}
+  /* Vue en fiches : évite les 14 colonnes serrées et les chevauchements */
+  #containerManagementView .container-movements-table{display:block!important;width:100%!important;border-collapse:separate!important;border-spacing:0!important;table-layout:auto!important}
+  #containerManagementView .container-movements-table thead{display:none!important}
+  #containerManagementView .container-movements-table tbody#cRows{display:grid!important;grid-template-columns:minmax(0,1fr);gap:12px;width:100%}
+  #containerManagementView #cRows tr{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 12px;width:100%;min-width:0;margin:0;padding:12px;border:1px solid #d6e0eb;border-radius:12px;background:#fff;box-shadow:0 1px 4px #0f172a10;box-sizing:border-box}
+  #containerManagementView #cRows td{display:grid!important;grid-template-columns:minmax(0,44%) minmax(0,1fr);align-items:start;gap:6px;min-width:0;padding:8px 5px!important;border:0!important;border-bottom:1px solid #edf1f5!important;font-size:12px!important;line-height:1.4;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word;box-sizing:border-box;vertical-align:top}
+  #containerManagementView #cRows td:before{content:attr(data-label);font-weight:700;color:#475569;min-width:0}
+  #containerManagementView #cRows td:first-child{display:flex!important;align-items:center;justify-content:flex-start;grid-column:1/-1;border-bottom:1px solid #e5eaf0!important;padding:4px 5px 10px!important}
+  #containerManagementView #cRows td:first-child:before{content:'Sélection';margin-right:8px}
+  #containerManagementView #cRows td:last-child{grid-column:1/-1;display:flex!important;align-items:center;justify-content:flex-start;gap:10px;border-bottom:0!important;padding-top:12px!important}
+  #containerManagementView #cRows td:last-child:before{content:'Actions';margin-right:8px}
+  #containerManagementView .container-action-menu{position:relative;display:inline-block;min-width:110px;font-size:12px;z-index:5}
+  #containerManagementView .container-action-menu>summary{list-style:none;cursor:pointer;background:#0f766e;color:#fff;border-radius:7px;padding:9px 14px;font-weight:700;text-align:center;white-space:nowrap;box-shadow:0 2px 5px #00000018}
   #containerManagementView .container-action-menu>summary::-webkit-details-marker{display:none}
-  #containerManagementView .container-action-options{position:absolute;right:0;top:calc(100% + 5px);min-width:175px;padding:6px;background:#fff;border:1px solid #dbe3ec;border-radius:9px;box-shadow:0 8px 22px #00000024;display:flex;flex-direction:column;gap:5px;z-index:50}
-  #containerManagementView .container-action-options button{width:100%;border:0;border-radius:6px;padding:9px 10px;text-align:left;color:#fff;font-weight:600;cursor:pointer;white-space:nowrap}
-  #containerManagementView .container-action-options button:nth-child(1){background:#0f766e}
-  #containerManagementView .container-action-options button:nth-child(2){background:#2563eb}
-  #containerManagementView .container-action-options button:nth-child(3){background:#b91c1c}
+  #containerManagementView .container-action-options{position:absolute;left:0;top:calc(100% + 5px);min-width:185px;padding:7px;background:#fff;border:1px solid #dbe3ec;border-radius:9px;box-shadow:0 8px 22px #00000024;display:flex;flex-direction:column;gap:6px;z-index:100}
+  #containerManagementView .container-action-options button{width:100%;border:0;border-radius:6px;padding:9px 10px;text-align:left;color:#fff;font-weight:600;cursor:pointer;white-space:normal}
+  #containerManagementView .container-action-options button:nth-child(1){background:#0f766e}#containerManagementView .container-action-options button:nth-child(2){background:#2563eb}#containerManagementView .container-action-options button:nth-child(3){background:#b91c1c}
   #containerManagementView .container-action-options button:hover{filter:brightness(.93)}
-  @media(max-width:760px){#containerManagementView .container-action-menu{margin:2px 0}#containerManagementView .container-action-options{left:0;right:auto}}
-  #containerManagementView #cRows td{overflow-wrap:anywhere;vertical-align:middle}
-  #containerManagementView #cRows tr{break-inside:avoid}
-  @media (min-width:761px){#containerManagementView #cRows td,#containerManagementView table th{padding:6px 4px;font-size:clamp(10px,.72vw,12px)}#containerManagementView table{table-layout:fixed;width:100%}#containerManagementView .table-wrap{overflow-x:visible!important}}
-  @media (max-width:760px){#containerManagementView #cRows tr{display:block;border:1px solid #cbd5e1;border-radius:12px;margin:10px 0;padding:8px;background:#fff;box-shadow:0 1px 3px #0000000d}#containerManagementView #cRows td{display:grid;grid-template-columns:minmax(112px,42%) minmax(0,1fr);gap:8px;border:0;border-bottom:1px solid #edf2f7;padding:8px 4px;text-align:left;white-space:normal}#containerManagementView #cRows td:last-child{border-bottom:0}#containerManagementView #cRows td:before{content:attr(data-label);font-weight:700;color:#475569}#containerManagementView #cRows td:first-child{display:flex;justify-content:flex-start}#containerManagementView #cRows td:first-child:before{content:'Sélection'}#containerManagementView #cRows td:last-child{display:block}#containerManagementView #cRows td:last-child:before{display:block;margin-bottom:6px}#containerManagementView table thead{display:none}#containerManagementView .table-wrap{overflow:visible!important}#containerManagementView #cSearch{min-width:0!important;width:100%;flex:1 1 100%}}
+  #containerManagementView .container-movements-wrap{width:100%;max-width:100%;overflow:visible!important}
+  @media(max-width:1050px){#containerManagementView #cRows tr{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:600px){#containerManagementView #cRows tr{grid-template-columns:minmax(0,1fr);padding:9px}#containerManagementView #cRows td{grid-template-columns:minmax(112px,42%) minmax(0,1fr);font-size:12px!important}#containerManagementView #cRows td:last-child{flex-wrap:wrap}#containerManagementView #cSearch{min-width:0!important;width:100%;flex:1 1 100%}}
   </style>
 
  </head>
@@ -2317,7 +2322,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       <button id="cPrintTodayByCompany" type="button" class="btn-green">📄 Sorties du jour — par compagnie</button>
       <button id="cResetFilters" type="button" class="btn-light">Réinitialiser</button>
     </div>
-    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th>Sélection</th><th>N° conteneur</th><th>Compagnie conteneur</th><th>Type</th><th>Dégâts à l’entrée</th><th>Dégâts à la sortie</th><th>Matricule à l’entrée</th><th>Matricule à la sortie</th><th>Entrée</th><th>Sortie</th><th>Durée</th><th>Statut</th><th>Action</th></tr></thead><tbody id="cRows"></tbody></table></div>
+    <div class="container-movements-wrap"><table class="container-movements-table"><thead><tr><th>Sélection</th><th>N° conteneur</th><th>N° dossier</th><th>Compagnie conteneur</th><th>Type</th><th>Dégâts à l’entrée</th><th>Dégâts à la sortie</th><th>Matricule à l’entrée</th><th>Matricule à la sortie</th><th>Entrée</th><th>Sortie</th><th>Durée</th><th>Statut</th><th>Actions</th></tr></thead><tbody id="cRows"></tbody></table></div>
     <p id="cCount"></p>
     </div>
     <div id="returnBonsSection" class="hide">
@@ -2803,6 +2808,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     filtered.forEach(x=>{
       const tr=document.createElement("tr");
       const selectCell=document.createElement("td");
+      selectCell.dataset.label="Sélection";
       const selectBox=document.createElement("input");
       selectBox.type="checkbox"; selectBox.checked=selectedTransaliaIds.has(String(x.id));
       selectBox.setAttribute("aria-label",`Sélectionner ${x.container_number||"ce conteneur"} pour le bon TRANSALIA`);
@@ -2817,6 +2823,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       ];
       vals.forEach(([label,value])=>{const td=cell(value);td.dataset.label=label;tr.appendChild(td);});
       const actionCell=document.createElement("td");
+      actionCell.dataset.label="Actions";
       if (readOnly) {
         actionCell.textContent="Consultation seule";
       } else {
