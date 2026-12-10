@@ -2121,6 +2121,28 @@ async function addContainerPortModule(parent) {
       <div class="stat"><div class="stat-label">Délais dépassés (> 3 jours)</div><div class="stat-value" id="portLateCount">—</div></div>
       <div class="stat"><div class="stat-label">Taux de respect du délai</div><div class="stat-value" id="portOnTimeRate">—</div></div>
     </div>
+    <section style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:16px;margin:14px 0">
+      <h3 style="margin-top:0">📷 Importer un manifeste automatiquement</h3>
+      <p>Photographiez le manifeste avec votre téléphone ou choisissez une photo / un fichier PDF. Le système extrait les numéros de conteneurs, la compagnie et le numéro de dossier, puis vous permet de vérifier avant l'enregistrement.</p>
+      <label for="portManifestFile">Photo ou PDF du manifeste</label>
+      <input id="portManifestFile" type="file" accept="image/*,.pdf,application/pdf" capture="environment">
+      <div class="form-actions">
+        <button id="portManifestScan" type="button" class="btn-green">🔎 Lire le manifeste</button>
+        <button id="portManifestClear" type="button" class="btn-light">Effacer</button>
+      </div>
+      <p id="portManifestStatus" role="status" aria-live="polite"></p>
+      <div id="portManifestReview" class="hide">
+        <div class="form-grid">
+          <div><label for="portManifestDossier">N° dossier MADE</label><input id="portManifestDossier" placeholder="Ex. ME26120006"></div>
+          <div><label for="portManifestCompany">Compagnie / Transporteur</label><input id="portManifestCompany" placeholder="Ex. MESSINA"></div>
+          <div><label for="portManifestDate">Date du manifeste (préavis)</label><input id="portManifestDate" type="date"></div>
+          <div><label for="portManifestArrival">Arrivée du (entrée au port)</label><input id="portManifestArrival" type="date"></div>
+        </div>
+        <h4>Conteneurs détectés — vérifiez la liste</h4>
+        <div class="table-wrap"><table><thead><tr><th>N° conteneur</th><th>Compagnie</th><th>N° dossier</th><th>Action</th></tr></thead><tbody id="portManifestRows"></tbody></table></div>
+        <button id="portManifestSave" type="button" class="btn-green" style="margin-top:12px">Enregistrer les conteneurs au port</button>
+      </div>
+    </section>
     <section style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:14px;padding:16px;margin:14px 0">
       <h3 style="margin-top:0">＋ Enregistrer un conteneur au port</h3>
       <div class="form-grid">
@@ -2142,11 +2164,11 @@ async function addContainerPortModule(parent) {
     </div>
     <div class="table-wrap"><table><thead><tr><th>Compagnie</th><th>Total préavis</th><th>Entrés IPSEN</th><th>En attente</th><th>≤ 3 jours</th><th>> 3 jours</th><th>Délai moyen</th><th>Respect objectif</th></tr></thead><tbody id="portPerformanceRows"><tr><td colspan="8">Chargement…</td></tr></tbody></table></div>
     <h3>Liste des conteneurs actuellement au port</h3>
-    <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Délai écoulé</th><th>Saisi par</th><th>État</th><th>Action</th></tr></thead><tbody id="portActiveRows"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>N° dossier</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Délai écoulé</th><th>Saisi par</th><th>État</th><th>Action</th></tr></thead><tbody id="portActiveRows"></tbody></table></div>
     <h3>Historique complet des conteneurs au port</h3>
     <p>Les enregistrements transférés restent conservés ici. Le transfert ne supprime jamais l'historique du port.</p>
     <div class="filters"><input id="portHistorySearch" placeholder="Rechercher numéro ou compagnie"><select id="portHistoryStatus"><option value="all">Tous les états</option><option value="at_port">Au port</option><option value="transferred">Transféré vers IPSEN</option></select></div>
-    <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Entrée IPSEN</th><th>Délai</th><th>Saisi par</th><th>Statut</th></tr></thead><tbody id="portHistoryRows"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>N° dossier</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Entrée IPSEN</th><th>Délai</th><th>Saisi par</th><th>Statut</th></tr></thead><tbody id="portHistoryRows"></tbody></table></div>
   `;
   parent.appendChild(section);
   const el=id=>section.querySelector("#"+id);
@@ -2166,7 +2188,7 @@ async function addContainerPortModule(parent) {
     el("portDashCompany").innerHTML='<option value="">Toutes les compagnies</option>'+companies.map(x=>`<option value="${x.replace(/"/g,"&quot;")}">${x}</option>`).join("");
   }
   async function refresh(){
-    const {data,error}=await sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,container_movement_id,created_at,created_by_email").order("created_at",{ascending:false}).limit(5000);
+    const {data,error}=await sb.from("container_port_tracking").select("id,container_number,container_company,dossier_number,container_type,preavis_date,port_entry_date,stage,transferred_at,container_movement_id,created_at,created_by_email").order("created_at",{ascending:false}).limit(5000);
     if(error){el("portMsg").textContent="Table container_port_tracking indisponible. Exécutez le SQL fourni. "+error.message;return;}
     records=data||[];render();
   }
@@ -2201,21 +2223,21 @@ async function addContainerPortModule(parent) {
     const activeRows=el("portActiveRows");activeRows.replaceChildren();
     active.forEach(r=>{
       const days=dayDiff(r.preavis_date,now),tr=document.createElement("tr");
-      [r.container_number,r.container_company,r.container_type+" pieds",r.preavis_date,r.port_entry_date,days===null?"—":days+" jour(s)",r.created_by_email||"—",days>3?"Délai dépassé": "En attente"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);if(v==="Délai dépassé")td.style.color="#b91c1c";tr.appendChild(td);});
+      [r.container_number,r.container_company,r.dossier_number||"—",(r.container_type?r.container_type+" pieds":"—"),r.preavis_date,r.port_entry_date,days===null?"—":days+" jour(s)",r.created_by_email||"—",days>3?"Délai dépassé": "En attente"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);if(v==="Délai dépassé")td.style.color="#b91c1c";tr.appendChild(td);});
       const action=document.createElement("td");
       const btn=document.createElement("button");btn.type="button";btn.className="btn-green";btn.textContent="Transférer vers IPSEN";
       btn.addEventListener("click",()=>transfer(r,btn));action.appendChild(btn);tr.appendChild(action);activeRows.appendChild(tr);
     });
-    if(!active.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="Aucun conteneur actuellement au port.";tr.appendChild(td);activeRows.appendChild(tr);}
+    if(!active.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent="Aucun conteneur actuellement au port.";tr.appendChild(td);activeRows.appendChild(tr);}
     const q=el("portHistorySearch").value.trim().toLowerCase(),status=el("portHistoryStatus").value;
     const history=records.filter(r=>(status==="all"||r.stage===status)&&(!q||[r.container_number,r.container_company].some(v=>String(v||"").toLowerCase().includes(q))));
     const hist=el("portHistoryRows");hist.replaceChildren();
     history.forEach(r=>{
       const tr=document.createElement("tr"),delay=r.transferred_at?dayDiff(r.preavis_date,dateKey(r.transferred_at)):null;
-      [r.container_number,r.container_company,r.container_type+" pieds",r.preavis_date,r.port_entry_date,r.transferred_at?new Date(r.transferred_at).toLocaleString("fr-FR",{timeZone:"Africa/Tunis"}):"—",delay===null?"—":delay+" jour(s)",r.created_by_email||"—",r.stage==="transferred"?"Transféré vers IPSEN":"Au port"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});
+      [r.container_number,r.container_company,r.dossier_number||"—",(r.container_type?r.container_type+" pieds":"—"),r.preavis_date,r.port_entry_date,r.transferred_at?new Date(r.transferred_at).toLocaleString("fr-FR",{timeZone:"Africa/Tunis"}):"—",delay===null?"—":delay+" jour(s)",r.created_by_email||"—",r.stage==="transferred"?"Transféré vers IPSEN":"Au port"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});
       hist.appendChild(tr);
     });
-    if(!history.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent="Aucun historique.";tr.appendChild(td);hist.appendChild(tr);}
+    if(!history.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=10;td.textContent="Aucun historique.";tr.appendChild(td);hist.appendChild(tr);}
   }
   async function transfer(r,button){
     const damage=window.prompt(`Dégâts sur ${r.container_number} à l'arrivée au parc IPSEN ? Tapez Oui ou Non :`,"Non");
@@ -2243,6 +2265,118 @@ async function addContainerPortModule(parent) {
     }catch(err){el("portMsg").textContent="Transfert non confirmé : "+(err.message||"erreur Supabase");}
     finally{button.disabled=false;}
   }
+
+  // Lecture locale des photos/PDF : aucun fichier n'est envoyé à un service externe.
+  let manifestRows=[];
+  const loadScriptOnce=(src)=>new Promise((resolve,reject)=>{
+    const existing=[...document.scripts].find(s=>s.src===src);
+    if(existing){if(existing.dataset.loaded==="1")resolve();else{existing.addEventListener("load",resolve,{once:true});existing.addEventListener("error",reject,{once:true});}return;}
+    const s=document.createElement("script");s.src=src;s.onload=()=>{s.dataset.loaded="1";resolve();};s.onerror=reject;document.head.appendChild(s);
+  });
+  const parseManifestDate=(raw)=>{
+    const m=String(raw||"").match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/);
+    if(!m)return "";
+    return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+  };
+  const renderManifestRows=()=>{
+    const body=el("portManifestRows");body.replaceChildren();
+    manifestRows.forEach((r,i)=>{
+      const tr=document.createElement("tr");
+      const number=document.createElement("td"),company=document.createElement("td"),dossier=document.createElement("td"),action=document.createElement("td");
+      const ni=document.createElement("input");ni.value=r.number;ni.maxLength=11;ni.setAttribute("aria-label","Numéro conteneur");ni.addEventListener("input",()=>r.number=ni.value.toUpperCase().replace(/\s+/g,""));
+      const ci=document.createElement("input");ci.value=r.company;ci.setAttribute("aria-label","Compagnie");ci.addEventListener("input",()=>r.company=ci.value.trim().toUpperCase());
+      const di=document.createElement("input");di.value=r.dossier;di.setAttribute("aria-label","Numéro dossier");di.addEventListener("input",()=>r.dossier=di.value.trim());
+      number.appendChild(ni);company.appendChild(ci);dossier.appendChild(di);
+      const del=document.createElement("button");del.type="button";del.className="btn-red";del.textContent="Retirer";del.addEventListener("click",()=>{manifestRows.splice(i,1);renderManifestRows();});
+      action.appendChild(del);tr.append(number,company,dossier,action);body.appendChild(tr);
+    });
+  };
+  const extractManifest=(text)=>{
+    const clean=String(text||"").replace(/\r/g,"\n").replace(/[ \t]+/g," ");
+    const dossier=(clean.match(/N\s*[°ºo]?\s*Dossier\s*MADE\s*[:\-]?\s*([A-Z0-9-]{5,})/i)||clean.match(/\b(ME\d{6,})\b/i)||[])[1]||"";
+    const company=(clean.match(/Transporteur\s*[:\-]?\s*([A-Z][A-Z0-9 .'-]{2,})/i)||[])[1]?.trim().split(/\n/)[0].replace(/\s{2,}.*/,"")||"";
+    const manifestDate=parseManifestDate((clean.match(/\bDate\s*[:\-]?\s*[a-zéû]+\s+(\d{1,2}\s+[a-zéû]+\s+\d{4})/i)||[])[1]) ||
+      parseManifestDate((clean.match(/\bDate\s*[:\-]?\s*(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4})/i)||[])[1]);
+    const arrivalRaw=(clean.match(/Arriv[ée]e\s+Du\s*[:\-]?\s*(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4})/i)||[])[1]||"";
+    const arrival=parseManifestDate(arrivalRaw);
+    const ids=[...new Set((clean.toUpperCase().match(/\b[A-Z]{4}\s?\d{7}\b/g)||[]).map(x=>x.replace(/\s/g,"")))];
+    return {dossier,company,manifestDate,arrival,ids};
+  };
+  const runManifestOCR=async(file)=>{
+    const status=el("portManifestStatus");status.textContent="Préparation du lecteur de document…";
+    await loadScriptOnce("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+    let images=[];
+    if(file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf")){
+      await loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+      const pdfjs=window.pdfjsLib;if(!pdfjs)throw new Error("Lecteur PDF indisponible.");
+      pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
+      for(let p=1;p<=Math.min(pdf.numPages,4);p++){
+        const page=await pdf.getPage(p),viewport=page.getViewport({scale:1.8});
+        const canvas=document.createElement("canvas");canvas.width=viewport.width;canvas.height=viewport.height;
+        await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;images.push(canvas);
+      }
+    }else{
+      const url=URL.createObjectURL(file);
+      try{const img=new Image();img.src=url;await img.decode();const canvas=document.createElement("canvas");const scale=Math.min(2,2400/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.round(img.naturalWidth*scale);canvas.height=Math.round(img.naturalHeight*scale);canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);images=[canvas];}
+      finally{URL.revokeObjectURL(url);}
+    }
+    const worker=await Tesseract.createWorker("fra+eng",1,{logger:m=>{if(m.status==="recognizing text")status.textContent=`Lecture du manifeste… ${Math.round((m.progress||0)*100)}%`; }});
+    try{
+      let combined="";
+      for(const image of images){const result=await worker.recognize(image);combined+="\n"+result.data.text;}
+      return extractManifest(combined);
+    }finally{await worker.terminate();}
+  };
+  el("portManifestScan").addEventListener("click",async()=>{
+    const file=el("portManifestFile").files?.[0];if(!file){el("portManifestStatus").textContent="Choisissez d'abord une photo ou un PDF.";return;}
+    const btn=el("portManifestScan");btn.disabled=true;
+    try{
+      const found=await runManifestOCR(file);
+      el("portManifestDossier").value=found.dossier;
+      el("portManifestCompany").value=found.company.toUpperCase();
+      el("portManifestDate").value=found.manifestDate;
+      el("portManifestArrival").value=found.arrival;
+      manifestRows=found.ids.map(number=>({number,company:found.company.toUpperCase(),dossier:found.dossier}));
+      renderManifestRows();el("portManifestReview").classList.remove("hide");
+      el("portManifestStatus").textContent=found.ids.length?`${found.ids.length} conteneur(s) détecté(s). Vérifiez les informations avant l'enregistrement.`:"Aucun numéro de conteneur détecté. Essayez une photo plus nette ou un PDF.";
+    }catch(err){el("portManifestStatus").textContent="Lecture impossible : "+(err.message||"erreur OCR");}
+    finally{btn.disabled=false;}
+  });
+  el("portManifestClear").addEventListener("click",()=>{
+    el("portManifestFile").value="";el("portManifestReview").classList.add("hide");el("portManifestStatus").textContent="";manifestRows=[];renderManifestRows();
+  });
+  el("portManifestSave").addEventListener("click",async()=>{
+    const dossier=el("portManifestDossier").value.trim(),company=el("portManifestCompany").value.trim().toUpperCase();
+    const preavis=el("portManifestDate").value,gate=el("portManifestArrival").value;
+    const rows=manifestRows.map(r=>({...r,number:r.number.trim().toUpperCase().replace(/\s+/g,""),company:(r.company||company).trim().toUpperCase(),dossier:(r.dossier||dossier).trim()}));
+    if(!dossier||!company||!preavis||!gate||!rows.length){el("portManifestStatus").textContent="Vérifiez le dossier, la compagnie, les deux dates et les numéros de conteneurs.";return;}
+    const invalid=rows.filter(r=>!/^[A-Z]{4}[A-Z0-9]{7}$/.test(r.number)||!r.company||!r.dossier);
+    if(invalid.length){el("portManifestStatus").textContent="Un ou plusieurs numéros ou champs sont invalides. Corrigez-les dans le tableau.";return;}
+    const duplicatesInFile=rows.map(r=>r.number).filter((n,i,a)=>a.indexOf(n)!==i);
+    if(duplicatesInFile.length){el("portManifestStatus").textContent="Le manifeste contient des numéros répétés : "+[...new Set(duplicatesInFile)].join(", ");return;}
+    const btn=el("portManifestSave");btn.disabled=true;
+    try{
+      const numbers=rows.map(r=>r.number);
+      const {data:existing,error:checkError}=await sb.from("container_port_tracking").select("container_number").in("container_number",numbers);
+      if(checkError)throw checkError;
+      const already=(existing||[]).map(r=>r.container_number);
+      if(already.length){el("portManifestStatus").textContent="Import annulé : déjà enregistré(s) dans l'historique du port : "+already.join(", ");return;}
+      const {data:movementsFound,error:movementCheckError}=await sb.from("container_movements").select("container_number").in("container_number",numbers);
+      if(movementCheckError)throw movementCheckError;
+      const inYard=(movementsFound||[]).map(r=>r.container_number);
+      if(inYard.length){el("portManifestStatus").textContent="Import annulé : déjà présent(s) dans l'État des conteneurs IPSEN : "+inYard.join(", ");return;}
+      const {data:userData}=await sb.auth.getUser();
+      const payload=rows.map(r=>({container_number:r.number,container_company:r.company,dossier_number:r.dossier,preavis_date:preavis,port_entry_date:gate,stage:"at_port",created_by:userData.user?.id}));
+      const {error:insertError}=await sb.from("container_port_tracking").insert(payload);
+      if(insertError)throw insertError;
+      el("portManifestStatus").textContent=`Succès : ${rows.length} conteneur(s) du dossier ${dossier} enregistrés au port.`;
+      el("portManifestReview").classList.add("hide");el("portManifestFile").value="";manifestRows=[];
+      await refresh();
+    }catch(err){el("portManifestStatus").textContent="Enregistrement impossible : "+(err.message||"vérifiez les colonnes SQL et les autorisations.");}
+    finally{btn.disabled=false;}
+  });
+
   el("portSave").addEventListener("click",async()=>{
     const number=el("portNumber").value.trim().toUpperCase().replace(/\s+/g,"");
     const company=el("portCompany").value,type=el("portType").value,preavis=el("portPreavis").value,gate=el("portGateIn").value;
@@ -2253,7 +2387,7 @@ async function addContainerPortModule(parent) {
     const btn=el("portSave");btn.disabled=true;
     try{
       const {data:userData}=await sb.auth.getUser();
-      const {error}=await sb.from("container_port_tracking").insert({container_number:number,container_company:company,container_type:type,preavis_date:preavis,port_entry_date:gate,stage:"at_port",created_by:userData.user?.id});
+      const {error}=await sb.from("container_port_tracking").insert({container_number:number,container_company:company,dossier_number:null,container_type:type,preavis_date:preavis,port_entry_date:gate,stage:"at_port",created_by:userData.user?.id});
       if(error)throw error;
       el("portNumber").value="";el("portPreavis").value="";el("portGateIn").value="";
       el("portMsg").textContent=`${number} enregistré au port.`;
@@ -3019,21 +3153,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     try{
       const active=movements.find(x=>x.container_number===number&&!x.exit_at);
       if(action==="entry"){
-        // Vérification côté Supabase : cherche le numéro dans tout l'historique,
-        // pas seulement dans les mouvements déjà chargés à l'écran.
-        const {data:alreadyRecorded,error:duplicateCheckError}=await sb
-          .from("container_movements")
-          .select("id,entry_at,exit_at")
-          .eq("container_number",number)
-          .limit(1)
-          .maybeSingle();
-        if(duplicateCheckError)throw duplicateCheckError;
-        if(alreadyRecorded){
-          el("cMsg").textContent=`⛔ Refus : le conteneur ${number} existe déjà dans l'État des conteneurs. Aucun nouvel enregistrement n'a été effectué.`;
-          alert(`Conteneur déjà enregistré\\n\\nLe conteneur ${number} existe déjà dans l'État des conteneurs.\\nVérifiez la liste avant de continuer.`);
-          return;
-        }
-        if(active){el("cMsg").textContent="⛔ Ce conteneur est déjà enregistré dans le parc. Utilisez la sortie si nécessaire.";return;}
+        if(active){el("cMsg").textContent="Ce conteneur est déjà enregistré dans le parc. Utilisez la sortie si nécessaire.";return;}
         const {error}=await sb.from("container_movements").insert({container_number:number,container_company:el("cCompany").value.trim(),container_type:el("cType").value,has_damage:el("cDamage").value,truck_registration:el("cTruck").value.trim(),handled_by:handledBy,intervention_code:handledBy==="TRANSALIA"?activeTransaliaIntervention.code:null,client_id:null,created_by:(await sb.auth.getUser()).data.user?.id});
         if(error)throw error;
         el("cMsg").textContent=`Entrée enregistrée pour ${number}. Date et heure générées automatiquement.`;
