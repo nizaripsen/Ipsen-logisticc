@@ -3019,7 +3019,21 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     try{
       const active=movements.find(x=>x.container_number===number&&!x.exit_at);
       if(action==="entry"){
-        if(active){el("cMsg").textContent="Ce conteneur est déjà enregistré dans le parc. Utilisez la sortie si nécessaire.";return;}
+        // Vérification côté Supabase : cherche le numéro dans tout l'historique,
+        // pas seulement dans les mouvements déjà chargés à l'écran.
+        const {data:alreadyRecorded,error:duplicateCheckError}=await sb
+          .from("container_movements")
+          .select("id,entry_at,exit_at")
+          .eq("container_number",number)
+          .limit(1)
+          .maybeSingle();
+        if(duplicateCheckError)throw duplicateCheckError;
+        if(alreadyRecorded){
+          el("cMsg").textContent=`⛔ Refus : le conteneur ${number} existe déjà dans l'État des conteneurs. Aucun nouvel enregistrement n'a été effectué.`;
+          alert(`Conteneur déjà enregistré\\n\\nLe conteneur ${number} existe déjà dans l'État des conteneurs.\\nVérifiez la liste avant de continuer.`);
+          return;
+        }
+        if(active){el("cMsg").textContent="⛔ Ce conteneur est déjà enregistré dans le parc. Utilisez la sortie si nécessaire.";return;}
         const {error}=await sb.from("container_movements").insert({container_number:number,container_company:el("cCompany").value.trim(),container_type:el("cType").value,has_damage:el("cDamage").value,truck_registration:el("cTruck").value.trim(),handled_by:handledBy,intervention_code:handledBy==="TRANSALIA"?activeTransaliaIntervention.code:null,client_id:null,created_by:(await sb.auth.getUser()).data.user?.id});
         if(error)throw error;
         el("cMsg").textContent=`Entrée enregistrée pour ${number}. Date et heure générées automatiquement.`;
