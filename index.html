@@ -2172,6 +2172,19 @@ async function addContainerPortModule(parent) {
       <button id="portSave" type="button" class="btn-green">Enregistrer au port</button>
       <p id="portMsg" role="status" aria-live="polite"></p>
     </section>
+    <section style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:16px;margin:14px 0">
+      <h3 style="margin-top:0">📥 Importer un État de chargement</h3>
+      <p>Ajoutez un PDF ou une photo. Le système essaiera de lire les conteneurs, le transporteur et les deux dates, puis vous laissera vérifier avant l'enregistrement.</p>
+      <input id="portManifestFile" type="file" accept=".pdf,image/*">
+      <button id="portReadManifest" type="button" class="btn-light">🔎 Lire le document</button>
+      <p id="portOcrMsg" role="status" aria-live="polite"></p>
+      <div id="portImportReview" class="table-wrap" style="display:none;margin-top:12px">
+        <p><strong>Vérifiez et corrigez les informations avant de confirmer.</strong></p>
+        <div style="overflow-x:auto"><table><thead><tr><th>Conteneur</th><th>Compagnie (Transporteur)</th><th>Date préavis (Embarquement)</th><th>Entrée port (Arrivée du)</th><th>Type</th><th>Résultat</th></tr></thead><tbody id="portImportRows"></tbody></table></div>
+        <button id="portConfirmImport" type="button" class="btn-green">Confirmer l’import</button>
+        <button id="portCancelImport" type="button" class="btn-light">Annuler</button>
+      </div>
+    </section>
     <h3>Performance par compagnie — délai préavis → entrée IPSEN</h3>
     <p>Objectif : entrée au parc IPSEN dans un délai maximum de 3 jours calendaires après le préavis.</p>
     <div class="filters">
@@ -2301,6 +2314,131 @@ async function addContainerPortModule(parent) {
     finally{btn.disabled=false;}
   });
   ["portDashFrom","portDashTo","portDashCompany","portHistorySearch","portHistoryStatus"].forEach(id=>el(id).addEventListener(id==="portHistorySearch"?"input":"change",render));
+  let importRows=[];
+  const ocrMessage=msg=>{el("portOcrMsg").textContent=msg;};
+  function normalizeDateToken(v){
+    const x=String(v||"").trim();
+    let m=x.match(/\b(0?[1-9]|[12]\d|3[01])[\/.-](0?[1-9]|1[0-2])[\/.-](20\d{2})\b/);
+    if(m)return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+    m=x.match(/\b(20\d{2})[\/.-](0?[1-9]|1[0-2])[\/.-](0?[1-9]|[12]\d|3[01])\b/);
+    if(m)return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;
+    return "";
+  }
+  function extractManifestRows(raw){
+    const text=String(raw||"").replace(/\r/g,"\n").replace(/[|]/g,"I");
+    const lines=text.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+    const all=[...text.matchAll(/\b[A-Z]{4}\s?[A-Z0-9]{7}\b/gi)].map(m=>m[0].toUpperCase().replace(/\s/g,""));
+    const numbers=[...new Set(all)];
+    const pickDate=(labels)=>{
+      for(let i=0;i<lines.length;i++){
+        if(labels.some(k=>lines[i].toLowerCase().includes(k))){
+          const nearby=[lines[i],lines[i+1]||"",lines[i-1]||""].join(" ");
+          const d=normalizeDateToken(nearby);if(d)return d;
+        }
+      }
+      for(const label of labels){
+        const re=new RegExp(label+"[^\\\\d]{0,35}(\\\\d{1,2}[/. -]\\\\d{1,2}[/. -]20\\\\d{2}|20\\\\d{2}[/. -]\\\\d{1,2}[/. -]\\\\d{1,2})","i");
+        const m=text.match(re);if(m){const d=normalizeDateToken(m[1]);if(d)return d;}
+      }
+      return "";
+    };
+    const preavis=pickDate(["date d'embarquement","date d’embarquement","embarquement"]);
+    const gate=pickDate(["arrivee du","arrivée du","arrivee","arrivée"]);
+    let carrier="";
+    for(let i=0;i<lines.length;i++){
+      if(/transporteur/i.test(lines[i])){
+        carrier=(lines[i].replace(/.*transporteur\s*[:\-]?\s*/i,"").trim()||lines[i+1]||"").trim();
+        carrier=carrier.replace(/\s{2,}.*/,"").slice(0,70);
+        if(carrier&&!/transporteur/i.test(carrier))break;
+      }
+    }
+    return numbers.map(number=>({number,company:carrier,preavis,gate,type:"40",result:"À vérifier"}));
+  }
+  async function loadScriptOnce(src,test){
+    if(test())return;
+    await new Promise((resolve,reject)=>{
+      const script=document.createElement("script");script.src=src;script.onload=resolve;script.onerror=()=>reject(new Error("Impossible de charger le module de lecture du document."));
+      document.head.appendChild(script);
+    });
+  }
+  async function readManifestFile(file){
+    if(file.type==="application/pdf"||/\.pdf$/i.test(file.name)){
+      await loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",()=>!!window.pdfjsLib);
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const pdf=await window.pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+      let text="";
+      for(let i=1;i<=pdf.numPages;i++){
+        const page=await pdf.getPage(i),content=await page.getTextContent();
+        text+="\n"+content.items.map(x=>x.str).join(" ");
+      }
+      if(text.replace(/\s/g,"").length>40)return text;
+      throw new Error("Le PDF semble être scanné en image. Essayez une photo nette du document.");
+    }
+    await loadScriptOnce("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js",()=>!!window.Tesseract);
+    const result=await window.Tesseract.recognize(file,"eng+fra",{logger:m=>{if(m.status==="recognizing text")ocrMessage("Lecture OCR… "+Math.round((m.progress||0)*100)+"%");}});
+    return result.data.text||"";
+  }
+  function renderImportReview(){
+    const body=el("portImportRows");body.replaceChildren();
+    importRows.forEach((r,i)=>{
+      const tr=document.createElement("tr");
+      const fields=[
+        ["number","text"],["company","text"],["preavis","date"],["gate","date"],["type","select"]
+      ];
+      fields.forEach(([key,kind])=>{
+        const td=document.createElement("td");let input;
+        if(kind==="select"){
+          input=document.createElement("select");
+          ["20","40","45"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v+" pieds";input.appendChild(o);});
+        }else{input=document.createElement("input");input.type=kind;}
+        input.value=r[key]||"";input.style.minWidth=kind==="date"?"145px":"125px";
+        input.addEventListener("change",()=>{r[key]=input.value.trim().toUpperCase();});
+        td.appendChild(input);tr.appendChild(td);
+      });
+      const result=document.createElement("td");
+      const duplicate=records.some(x=>x.container_number===r.number&&x.stage==="at_port");
+      result.textContent=duplicate?"Déjà au port":(!r.company||!r.preavis||!r.gate?"À compléter":"Prêt");
+      result.style.color=duplicate?"#b91c1c":(!r.company||!r.preavis||!r.gate?"#b45309":"#166534");
+      tr.appendChild(result);body.appendChild(tr);
+    });
+    el("portImportReview").style.display=importRows.length?"block":"none";
+  }
+  el("portReadManifest").addEventListener("click",async()=>{
+    const file=el("portManifestFile").files?.[0];
+    if(!file){ocrMessage("Choisissez d’abord un PDF ou une image.");return;}
+    const button=el("portReadManifest");button.disabled=true;ocrMessage("Lecture du document en cours…");
+    try{
+      const raw=await readManifestFile(file);
+      importRows=extractManifestRows(raw);
+      if(!importRows.length)throw new Error("Aucun numéro de conteneur reconnu. Vérifiez la qualité du document.");
+      const foundCompany=importRows[0].company;
+      if(foundCompany&&!companies.includes(foundCompany))companies.push(foundCompany);
+      ocrMessage(`${importRows.length} conteneur(s) détecté(s). Vérifiez les données ci-dessous.`);
+      renderImportReview();
+    }catch(err){ocrMessage("Lecture impossible : "+(err.message||"erreur OCR"));}
+    finally{button.disabled=false;}
+  });
+  el("portCancelImport").addEventListener("click",()=>{importRows=[];el("portImportReview").style.display="none";el("portManifestFile").value="";ocrMessage("Import annulé.");});
+  el("portConfirmImport").addEventListener("click",async()=>{
+    if(!importRows.length)return;
+    const invalid=importRows.find(r=>! /^[A-Z]{4}[A-Z0-9]{7}$/.test(r.number)||!r.company||!r.preavis||!r.gate||r.gate<r.preavis);
+    if(invalid){ocrMessage("Corrigez les lignes : numéro, compagnie et deux dates obligatoires. L'entrée port ne peut pas précéder le préavis.");return;}
+    const unique=new Set();
+    for(const r of importRows){if(unique.has(r.number)){ocrMessage("Le document contient un numéro en double : "+r.number);return;}unique.add(r.number);}
+    const toInsert=importRows.filter(r=>!records.some(x=>x.container_number===r.number&&x.stage==="at_port"));
+    if(!toInsert.length){ocrMessage("Tous ces conteneurs sont déjà enregistrés au port.");return;}
+    const btn=el("portConfirmImport");btn.disabled=true;
+    try{
+      const {data:userData}=await sb.auth.getUser();
+      const payload=toInsert.map(r=>({container_number:r.number,container_company:r.company.trim().toUpperCase(),container_type:r.type,preavis_date:r.preavis,port_entry_date:r.gate,stage:"at_port",created_by:userData.user?.id}));
+      const {error}=await sb.from("container_port_tracking").insert(payload);
+      if(error)throw error;
+      ocrMessage(`${toInsert.length} conteneur(s) importé(s). ${importRows.length-toInsert.length} doublon(s) ignoré(s).`);
+      importRows=[];el("portImportReview").style.display="none";el("portManifestFile").value="";
+      await refresh();
+    }catch(err){ocrMessage("Import non enregistré : "+(err.message||"vérifiez les droits Supabase."));}
+    finally{btn.disabled=false;}
+  });
   await loadCompanies();
   await refresh();
 }
