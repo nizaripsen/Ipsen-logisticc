@@ -2358,19 +2358,24 @@ async function addContainerPortModule(parent) {
     const gate=dateFromLabel(["Arrivee Du"]);
     // La compagnie est uniquement la valeur de Transporteur, jamais Bureau Frontalier/Escale.
     let carrier=findValue("Transporteur");
-    carrier=carrier.replace(/^(?:[:\-]|\s)+/,"").trim();
-    carrier=carrier.split(/\s{2,}|Moyen de transport|Port de provenance|Date d'Embarquement|Arrivee Du/i)[0].trim();
-    if(!carrier || /^(bureau|escale|frontalier)/i.test(carrier)) carrier="";
-
-    // Les numéros sont recherchés seulement dans la zone N° / Immat, avant le tableau colisage.
-    let zone="";
-    const immatIndex=lines.findIndex(x=>/N\s*[°ºo]\s*\/\s*Immat/i.test(x)||/Immat/i.test(x));
-    if(immatIndex>=0){
-      const tail=lines.slice(immatIndex, Math.min(lines.length, immatIndex+18));
-      const stop=tail.findIndex((x,i)=>i>0 && /N\s*Rub|Expediteur|Destinataire|Designation des|Colisage/i.test(x));
-      zone=tail.slice(1,stop>0?stop:tail.length).join(" ");
+    if(!carrier){
+      const ix=lines.findIndex(x=>norm(x).includes("transporteur"));
+      if(ix>=0){
+        carrier=lines[ix].replace(/transporteur/i,"").replace(/^\s*[:\-]?\s*/,"").trim();
+        if(!carrier && lines[ix+1]) carrier=lines[ix+1].trim();
+      }
     }
-    const matches=[...zone.matchAll(/\b[A-Z]{4}\s?[A-Z0-9]{7}\b/gi)].map(m=>m[0].toUpperCase().replace(/\s/g,""));
+    carrier=carrier.replace(/^(?:[:\-]|\s)+/,"").trim();
+    carrier=carrier.split(/Moyen de transport|Port de provenance|Date d'Embarquement|Date d’Embarquement|Arrivee Du|Bureau Frontalier/i)[0].trim();
+    // Si le moteur PDF a concaténé les colonnes, ne garder que la valeur courte du transporteur.
+    carrier=(carrier.match(/[A-Z][A-Z0-9 .'-]{1,24}/i)||[])[0]?.trim()||"";
+    if(!carrier || /^(bureau|escale|frontalier|moyen)/i.test(carrier)) carrier="";
+
+    // Les PDF de pré-manifeste peuvent reconstruire la zone N° / Immat dans un ordre différent
+    // (colonnes PDF). On recherche donc dans le texte complet, mais avec le format ISO strict :
+    // exactement 4 lettres suivies de 7 chiffres. Cela exclut les libellés et références de dossier.
+    const matches=[...String(raw||"").toUpperCase().matchAll(/\b[A-Z]{4}\s*\d{7}\b/g)]
+      .map(m=>m[0].replace(/\s/g,""));
     const numbers=[...new Set(matches)];
     return numbers.map(number=>({number,company:carrier,preavis,gate,type:"40",result:"À vérifier"}));
   }
