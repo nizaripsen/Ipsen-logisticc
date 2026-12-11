@@ -2325,33 +2325,53 @@ async function addContainerPortModule(parent) {
     return "";
   }
   function extractManifestRows(raw){
-    const text=String(raw||"").replace(/\r/g,"\n").replace(/[|]/g,"I");
-    const lines=text.split(/\n+/).map(x=>x.trim()).filter(Boolean);
-    const all=[...text.matchAll(/\b[A-Z]{4}\s?[A-Z0-9]{7}\b/gi)].map(m=>m[0].toUpperCase().replace(/\s/g,""));
-    const numbers=[...new Set(all)];
-    const pickDate=(labels)=>{
+    // Le texte PDF est fourni sous forme de lignes reconstruites par readManifestFile.
+    const lines=String(raw||"").replace(/\r/g,"\n").split(/\n+/).map(x=>x.replace(/\s+/g," ").trim()).filter(Boolean);
+    const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    const findValue=(label)=>{
+      const nlabel=norm(label);
       for(let i=0;i<lines.length;i++){
-        if(labels.some(k=>lines[i].toLowerCase().includes(k))){
-          const nearby=[lines[i],lines[i+1]||"",lines[i-1]||""].join(" ");
-          const d=normalizeDateToken(nearby);if(d)return d;
+        const n=norm(lines[i]);
+        if(n.includes(nlabel)){
+          let value=lines[i].replace(new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),"i"),"").replace(/^\s*[:\-]?\s*/,"").trim();
+          if(!value && lines[i+1]) value=lines[i+1].trim();
+          if(value) return value;
         }
-      }
-      for(const label of labels){
-        const re=new RegExp(label+"[^\\\\d]{0,35}(\\\\d{1,2}[/. -]\\\\d{1,2}[/. -]20\\\\d{2}|20\\\\d{2}[/. -]\\\\d{1,2}[/. -]\\\\d{1,2})","i");
-        const m=text.match(re);if(m){const d=normalizeDateToken(m[1]);if(d)return d;}
       }
       return "";
     };
-    const preavis=pickDate(["date d'embarquement","date d’embarquement","embarquement"]);
-    const gate=pickDate(["arrivee du","arrivée du","arrivee","arrivée"]);
-    let carrier="";
-    for(let i=0;i<lines.length;i++){
-      if(/transporteur/i.test(lines[i])){
-        carrier=(lines[i].replace(/.*transporteur\s*[:\-]?\s*/i,"").trim()||lines[i+1]||"").trim();
-        carrier=carrier.replace(/\s{2,}.*/,"").slice(0,70);
-        if(carrier&&!/transporteur/i.test(carrier))break;
+    const dateFromLabel=(labels)=>{
+      for(let i=0;i<lines.length;i++){
+        const lineNorm=norm(lines[i]);
+        if(labels.some(k=>lineNorm.includes(norm(k)))){
+          const own=normalizeDateToken(lines[i]);
+          if(own)return own;
+          // Dans certains PDF, la valeur est un bloc de texte séparé sur la ligne suivante.
+          for(let j=i+1;j<=Math.min(i+2,lines.length-1);j++){
+            const d=normalizeDateToken(lines[j]);if(d)return d;
+          }
+        }
       }
+      return "";
+    };
+    const preavis=dateFromLabel(["Date d'Embarquement","Date d’Embarquement"]);
+    const gate=dateFromLabel(["Arrivee Du"]);
+    // La compagnie est uniquement la valeur de Transporteur, jamais Bureau Frontalier/Escale.
+    let carrier=findValue("Transporteur");
+    carrier=carrier.replace(/^(?:[:\-]|\s)+/,"").trim();
+    carrier=carrier.split(/\s{2,}|Moyen de transport|Port de provenance|Date d'Embarquement|Arrivee Du/i)[0].trim();
+    if(!carrier || /^(bureau|escale|frontalier)/i.test(carrier)) carrier="";
+
+    // Les numéros sont recherchés seulement dans la zone N° / Immat, avant le tableau colisage.
+    let zone="";
+    const immatIndex=lines.findIndex(x=>/N\s*[°ºo]\s*\/\s*Immat/i.test(x)||/Immat/i.test(x));
+    if(immatIndex>=0){
+      const tail=lines.slice(immatIndex, Math.min(lines.length, immatIndex+18));
+      const stop=tail.findIndex((x,i)=>i>0 && /N\s*Rub|Expediteur|Destinataire|Designation des|Colisage/i.test(x));
+      zone=tail.slice(1,stop>0?stop:tail.length).join(" ");
     }
+    const matches=[...zone.matchAll(/\b[A-Z]{4}\s?[A-Z0-9]{7}\b/gi)].map(m=>m[0].toUpperCase().replace(/\s/g,""));
+    const numbers=[...new Set(matches)];
     return numbers.map(number=>({number,company:carrier,preavis,gate,type:"40",result:"À vérifier"}));
   }
   async function loadScriptOnce(src,test){
@@ -2369,7 +2389,16 @@ async function addContainerPortModule(parent) {
       let text="";
       for(let i=1;i<=pdf.numPages;i++){
         const page=await pdf.getPage(i),content=await page.getTextContent();
-        text+="\n"+content.items.map(x=>x.str).join(" ");
+        const rows=[];
+        for(const item of content.items){
+          if(!item.str||!item.str.trim())continue;
+          const y=Math.round(item.transform?.[5]||0);
+          let row=rows.find(r=>Math.abs(r.y-y)<=3);
+          if(!row){row={y,items:[]};rows.push(row);}
+          row.items.push({x:item.transform?.[4]||0,str:item.str.trim()});
+        }
+        rows.sort((a,b)=>b.y-a.y);
+        text+="\n"+rows.map(r=>r.items.sort((a,b)=>a.x-b.x).map(x=>x.str).join(" ")).join("\n");
       }
       if(text.replace(/\s/g,"").length>40)return text;
       throw new Error("Le PDF semble être scanné en image. Essayez une photo nette du document.");
