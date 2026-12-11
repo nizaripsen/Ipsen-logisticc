@@ -2254,9 +2254,12 @@ async function addContainerPortModule(parent) {
     active.forEach(r=>{
       const days=dayDiff(r.preavis_date,now),tr=document.createElement("tr");
       [r.container_number,r.container_company,r.container_type+" pieds",r.preavis_date,r.port_entry_date,days===null?"—":days+" jour(s)",r.created_by_email||"—",days>3?"Délai dépassé": "En attente"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);if(v==="Délai dépassé")td.style.color="#b91c1c";tr.appendChild(td);});
-      const action=document.createElement("td");
+      const action=document.createElement("td");action.style.display="flex";action.style.gap="6px";action.style.flexWrap="wrap";
       const btn=document.createElement("button");btn.type="button";btn.className="btn-green";btn.textContent="Transférer vers IPSEN";
-      btn.addEventListener("click",()=>transfer(r,btn));action.appendChild(btn);tr.appendChild(action);activeRows.appendChild(tr);
+      btn.addEventListener("click",()=>transfer(r,btn));action.appendChild(btn);
+      const del=document.createElement("button");del.type="button";del.className="btn-light";del.textContent="Supprimer";del.style.color="#b91c1c";
+      del.addEventListener("click",()=>deletePortRecord(r,del));action.appendChild(del);
+      tr.appendChild(action);activeRows.appendChild(tr);
     });
     if(!active.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="Aucun conteneur actuellement au port.";tr.appendChild(td);activeRows.appendChild(tr);}
     const q=el("portHistorySearch").value.trim().toLowerCase(),status=el("portHistoryStatus").value;
@@ -2268,6 +2271,25 @@ async function addContainerPortModule(parent) {
       hist.appendChild(tr);
     });
     if(!history.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent="Aucun historique.";tr.appendChild(td);hist.appendChild(tr);}
+  }
+  async function deletePortRecord(r,button){
+    if(r.stage!=="at_port")return;
+    if(!window.confirm(`Supprimer ${r.container_number} de la liste des conteneurs au port ? Cette action ne supprime aucune opération du parc IPSEN.`))return;
+    button.disabled=true;
+    try{
+      const {error}=await sb.from("container_port_tracking").delete().eq("id",r.id).eq("stage","at_port");
+      if(error)throw error;
+      el("portMsg").textContent=`${r.container_number} supprimé de la liste du port.`;
+      await refresh();
+    }catch(err){el("portMsg").textContent="Suppression impossible : "+(err.message||"vérifiez les droits Supabase.");}
+    finally{button.disabled=false;}
+  }
+  async function getAlreadyInPark(numbers){
+    const clean=[...new Set((numbers||[]).map(x=>String(x||"").trim().toUpperCase()).filter(Boolean))];
+    if(!clean.length)return new Set();
+    const {data,error}=await sb.from("container_movements").select("container_number").in("container_number",clean).is("exit_at",null).limit(5000);
+    if(error)throw new Error("Impossible de vérifier les conteneurs déjà présents dans l’état des conteneurs : "+error.message);
+    return new Set((data||[]).map(x=>String(x.container_number||"").trim().toUpperCase()));
   }
   async function transfer(r,button){
     const damage=window.prompt(`Dégâts sur ${r.container_number} à l'arrivée au parc IPSEN ? Tapez Oui ou Non :`,"Non");
@@ -2304,6 +2326,8 @@ async function addContainerPortModule(parent) {
     if(records.some(r=>r.container_number===number&&r.stage==="at_port")){el("portMsg").textContent="Ce conteneur est déjà dans la liste des conteneurs au port.";return;}
     const btn=el("portSave");btn.disabled=true;
     try{
+      const alreadyInPark=await getAlreadyInPark([number]);
+      if(alreadyInPark.has(number)){el("portMsg").textContent="Ce conteneur existe déjà dans État des conteneurs (il est encore au parc IPSEN). Il ne sera pas ajouté au port.";return;}
       const {data:userData}=await sb.auth.getUser();
       const {error}=await sb.from("container_port_tracking").insert({container_number:number,container_company:company,container_type:type,preavis_date:preavis,port_entry_date:gate,stage:"at_port",created_by:userData.user?.id});
       if(error)throw error;
@@ -2412,8 +2436,11 @@ async function addContainerPortModule(parent) {
     const result=await window.Tesseract.recognize(file,"eng+fra",{logger:m=>{if(m.status==="recognizing text")ocrMessage("Lecture OCR… "+Math.round((m.progress||0)*100)+"%");}});
     return result.data.text||"";
   }
-  function renderImportReview(){
+  async function renderImportReview(){
     const body=el("portImportRows");body.replaceChildren();
+    let parkNumbers=new Set();
+    try{parkNumbers=await getAlreadyInPark(importRows.map(r=>r.number));}
+    catch(err){ocrMessage(err.message||"Vérification du parc impossible.");}
     importRows.forEach((r,i)=>{
       const tr=document.createElement("tr");
       const fields=[
@@ -2431,8 +2458,9 @@ async function addContainerPortModule(parent) {
       });
       const result=document.createElement("td");
       const duplicate=records.some(x=>x.container_number===r.number&&x.stage==="at_port");
-      result.textContent=duplicate?"Déjà au port":(!r.company||!r.preavis||!r.gate?"À compléter":"Prêt");
-      result.style.color=duplicate?"#b91c1c":(!r.company||!r.preavis||!r.gate?"#b45309":"#166534");
+      const inPark=parkNumbers.has(r.number);
+      result.textContent=duplicate?"Déjà au port":(inPark?"Déjà dans État des conteneurs":(!r.company||!r.preavis||!r.gate?"À compléter":"Prêt"));
+      result.style.color=(duplicate||inPark)?"#b91c1c":(!r.company||!r.preavis||!r.gate?"#b45309":"#166534");
       tr.appendChild(result);body.appendChild(tr);
     });
     el("portImportReview").style.display=importRows.length?"block":"none";
@@ -2448,7 +2476,7 @@ async function addContainerPortModule(parent) {
       const foundCompany=importRows[0].company;
       if(foundCompany&&!companies.includes(foundCompany))companies.push(foundCompany);
       ocrMessage(`${importRows.length} conteneur(s) détecté(s). Vérifiez les données ci-dessous.`);
-      renderImportReview();
+      await renderImportReview();
     }catch(err){ocrMessage("Lecture impossible : "+(err.message||"erreur OCR"));}
     finally{button.disabled=false;}
   });
@@ -2459,15 +2487,17 @@ async function addContainerPortModule(parent) {
     if(invalid){ocrMessage("Corrigez les lignes : numéro, compagnie et deux dates obligatoires. L'entrée port ne peut pas précéder le préavis.");return;}
     const unique=new Set();
     for(const r of importRows){if(unique.has(r.number)){ocrMessage("Le document contient un numéro en double : "+r.number);return;}unique.add(r.number);}
-    const toInsert=importRows.filter(r=>!records.some(x=>x.container_number===r.number&&x.stage==="at_port"));
-    if(!toInsert.length){ocrMessage("Tous ces conteneurs sont déjà enregistrés au port.");return;}
     const btn=el("portConfirmImport");btn.disabled=true;
     try{
+      const parkNumbers=await getAlreadyInPark(importRows.map(r=>r.number));
+      const toInsert=importRows.filter(r=>!records.some(x=>x.container_number===r.number&&x.stage==="at_port")&&!parkNumbers.has(r.number));
+      const skipped=importRows.length-toInsert.length;
+      if(!toInsert.length){ocrMessage("Aucun conteneur importé : ils sont déjà au port ou déjà présents dans État des conteneurs.");return;}
       const {data:userData}=await sb.auth.getUser();
       const payload=toInsert.map(r=>({container_number:r.number,container_company:r.company.trim().toUpperCase(),container_type:r.type,preavis_date:r.preavis,port_entry_date:r.gate,stage:"at_port",created_by:userData.user?.id}));
       const {error}=await sb.from("container_port_tracking").insert(payload);
       if(error)throw error;
-      ocrMessage(`${toInsert.length} conteneur(s) importé(s). ${importRows.length-toInsert.length} doublon(s) ignoré(s).`);
+      ocrMessage(`${toInsert.length} conteneur(s) importé(s). ${skipped} conteneur(s) ignoré(s) car déjà au port ou dans État des conteneurs.`);
       importRows=[];el("portImportReview").style.display="none";el("portManifestFile").value="";
       await refresh();
     }catch(err){ocrMessage("Import non enregistré : "+(err.message||"vérifiez les droits Supabase."));}
