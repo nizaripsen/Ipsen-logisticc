@@ -2165,7 +2165,7 @@ async function addContainerPortModule(parent) {
       <div class="form-grid">
         <div><label for="portNumber">Numéro du conteneur *</label><input id="portNumber" maxlength="11" placeholder="Ex. MSKU1234567"></div>
         <div><label for="portCompany">Compagnie *</label><select id="portCompany"><option value="">Chargement…</option></select></div>
-        <div><label for="portType">Type *</label><select id="portType"><option value="20">20 pieds</option><option value="40" selected>40 pieds</option><option value="45">45 pieds</option></select></div>
+        <div><label for="portType">Type *</label><select id="portType"><option value="20" selected>20 pieds</option><option value="40">40 pieds</option><option value="45">45 pieds</option></select></div>
         <div><label for="portPreavis">Date du préavis *</label><input id="portPreavis" type="date"></div>
         <div><label for="portGateIn">Date d'entrée au port *</label><input id="portGateIn" type="date"></div>
       </div>
@@ -2174,7 +2174,7 @@ async function addContainerPortModule(parent) {
     </section>
     <section style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:16px;margin:14px 0">
       <h3 style="margin-top:0">📥 Importer un État de chargement</h3>
-      <p>Ajoutez un PDF ou une photo. Le système essaiera de lire les conteneurs, le transporteur et les deux dates, puis vous laissera vérifier avant l'enregistrement.</p>
+      <p>Ajoutez un PDF ou une photo. Le système essaiera de lire les conteneurs, le transporteur et la date d’arrivée au port, puis vous laissera vérifier avant l’enregistrement.</p>
       <input id="portManifestFile" type="file" accept=".pdf,image/*">
       <button id="portReadManifest" type="button" class="btn-light">🔎 Lire le document</button>
       <p id="portOcrMsg" role="status" aria-live="polite"></p>
@@ -2182,7 +2182,7 @@ async function addContainerPortModule(parent) {
         <p><strong>Informations détectées dans le document — vérifiez et corrigez avant de confirmer.</strong></p>
         <div id="portImportMeta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:12px 0"></div>
         <h4 style="margin:16px 0 8px;color:#17466e">Conteneurs détectés</h4>
-        <div style="overflow-x:auto"><table><thead><tr><th>Conteneur</th><th>Compagnie (Transporteur)</th><th>Date préavis (Embarquement)</th><th>Entrée port (Arrivée du)</th><th>Type</th><th>Résultat</th></tr></thead><tbody id="portImportRows"></tbody></table></div>
+        <div style="overflow-x:auto"><table><thead><tr><th>Conteneur</th><th>Compagnie (Transporteur)</th><th>Entrée port (Arrivée du)</th><th>Type</th><th>Résultat</th></tr></thead><tbody id="portImportRows"></tbody></table></div>
         <button id="portConfirmImport" type="button" class="btn-green">Confirmer l’import</button>
         <button id="portCancelImport" type="button" class="btn-light">Annuler</button>
       </div>
@@ -2223,6 +2223,14 @@ async function addContainerPortModule(parent) {
     #containerPortManagementView tbody tr:nth-child(even){background:#f8fbfe}
     #containerPortManagementView tbody tr:hover{background:#eff7ff}
     #containerPortManagementView #portActiveRows td:first-child{font-weight:850;color:#123b63;letter-spacing:.2px}
+
+    #containerPortManagementView #portActiveRows .port-dossier-toggle{background:transparent!important;border:0!important;color:#123b63!important;padding:4px 0!important;min-height:36px!important;font-weight:900!important;text-align:left;white-space:normal!important;box-shadow:none!important}
+    #containerPortManagementView #portActiveRows .port-dossier-toggle:hover{text-decoration:underline;background:transparent!important}
+    #containerPortManagementView #portActiveRows .port-dossier-detail-box{padding:14px;background:#f4f8fc;border:1px solid #d8e5f1;border-radius:12px}
+    #containerPortManagementView #portActiveRows .port-dossier-detail-title{font-weight:850;color:#123b63;margin-bottom:10px}
+    #containerPortManagementView #portActiveRows .port-dossier-detail-table{min-width:900px;background:#fff;border:1px solid #d9e5ef;border-radius:10px;overflow:hidden}
+    #containerPortManagementView #portActiveRows .port-dossier-detail-table th{position:static}
+    #containerPortManagementView #portActiveRows .port-dossier-detail-table td{font-size:13px;padding:10px}
     #containerPortManagementView #portActiveRows .port-group-number{display:block;font-weight:850;color:#123b63;margin:3px 0}
     #containerPortManagementView #portActiveRows .port-group-actions{display:flex;flex-wrap:wrap;gap:7px;min-width:220px}
     #containerPortManagementView #portActiveRows .port-group-actions button{font-size:12px;min-height:34px;padding:7px 10px}
@@ -2309,20 +2317,45 @@ async function addContainerPortModule(parent) {
       const isPartial=transferred>0&&activeList.length>0;
       const franchise=franchiseInfo(sample.container_company,sample.port_entry_date);
       const tr=document.createElement("tr");
-      const values=[sample.dossier_number||"—",sample.container_company||"—",total,sample.consignee||"—",sample.port_entry_date||"—"];
-      values.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});
+      const dossierCell=document.createElement("td");
+      const expandBtn=document.createElement("button");
+      expandBtn.type="button";expandBtn.className="port-dossier-toggle";expandBtn.setAttribute("aria-expanded","false");
+      expandBtn.textContent=(sample.dossier_number||"Sans dossier")+"  ＋ Voir les conteneurs";
+      dossierCell.appendChild(expandBtn);tr.appendChild(dossierCell);
+      [sample.container_company||"—",total,sample.consignee||"—",sample.port_entry_date||"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});
       const franchiseTd=document.createElement("td");franchiseTd.className="port-franchise";franchiseTd.textContent=franchise.label;
       franchiseTd.style.color=franchise.remaining===null?"#64748b":franchise.remaining<0?"#b42318":franchise.remaining===0?"#b7791f":"#087b61";tr.appendChild(franchiseTd);
       const stateTd=document.createElement("td"),state=document.createElement("span");state.className="port-status "+(isPartial?"partiel":"au-port");state.textContent=isPartial?`Partiel (${transferred}/${total} au parc)`:"Au port";stateTd.appendChild(state);tr.appendChild(stateTd);
-      const action=document.createElement("td"),actions=document.createElement("div");actions.className="port-group-actions";
-      activeList.forEach(r=>{
-        const wrap=document.createElement("div");wrap.style.cssText="border:1px solid #e1eaf2;border-radius:10px;padding:7px 9px;background:#fff;min-width:190px";
-        const num=document.createElement("span");num.className="port-group-number";num.textContent=r.container_number;wrap.appendChild(num);
-        const transferBtn=document.createElement("button");transferBtn.type="button";transferBtn.className="btn-green";transferBtn.textContent="Transférer vers IPSEN";transferBtn.addEventListener("click",()=>transfer(r,transferBtn));wrap.appendChild(transferBtn);
-        const del=document.createElement("button");del.type="button";del.className="btn-light port-delete-btn";del.textContent="Supprimer";del.title="Supprimer uniquement cet enregistrement du port";del.addEventListener("click",()=>deletePortRecord(r,del));wrap.appendChild(del);
-        actions.appendChild(wrap);
+      const summaryAction=document.createElement("td");summaryAction.textContent=activeList.length+" conteneur(s) au port";tr.appendChild(summaryAction);
+      activeRows.appendChild(tr);
+
+      const detailTr=document.createElement("tr");detailTr.className="port-dossier-details";detailTr.style.display="none";
+      const detailTd=document.createElement("td");detailTd.colSpan=8;
+      const detailBox=document.createElement("div");detailBox.className="port-dossier-detail-box";
+      const detailTitle=document.createElement("div");detailTitle.className="port-dossier-detail-title";detailTitle.textContent="Détail des conteneurs du dossier "+(sample.dossier_number||"Sans dossier");detailBox.appendChild(detailTitle);
+      const detailTable=document.createElement("table");detailTable.className="port-dossier-detail-table";
+      const detailHead=document.createElement("thead");detailHead.innerHTML="<tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Franchise restante</th><th>N° de titre de transport</th><th>Action</th></tr>";detailTable.appendChild(detailHead);
+      const detailBody=document.createElement("tbody");
+      allForDossier.forEach(r=>{
+        const row=document.createElement("tr");
+        const vals=[r.container_number||"—",r.container_company||"—",r.container_type? r.container_type+" pieds":"—"];
+        vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);row.appendChild(td);});
+        const fr=franchiseInfo(r.container_company,r.port_entry_date);const frTd=document.createElement("td");frTd.className="port-franchise";frTd.textContent=fr.label;frTd.style.color=fr.remaining===null?"#64748b":fr.remaining<0?"#b42318":fr.remaining===0?"#b7791f":"#087b61";row.appendChild(frTd);
+        const titleTd=document.createElement("td");titleTd.textContent=r.transport_title||sample.transport_title||"—";row.appendChild(titleTd);
+        const actionTd=document.createElement("td");
+        if(r.stage==="at_port"){
+          const transferBtn=document.createElement("button");transferBtn.type="button";transferBtn.className="btn-green";transferBtn.textContent="Transférer vers IPSEN";transferBtn.addEventListener("click",()=>transfer(r,transferBtn));actionTd.appendChild(transferBtn);
+          const del=document.createElement("button");del.type="button";del.className="btn-light port-delete-btn";del.textContent="Supprimer";del.style.marginLeft="6px";del.addEventListener("click",()=>deletePortRecord(r,del));actionTd.appendChild(del);
+        }else{actionTd.textContent="Déjà transféré vers IPSEN";}
+        row.appendChild(actionTd);detailBody.appendChild(row);
       });
-      action.appendChild(actions);tr.appendChild(action);activeRows.appendChild(tr);
+      detailTable.appendChild(detailBody);detailBox.appendChild(detailTable);detailTd.appendChild(detailBox);detailTr.appendChild(detailTd);activeRows.appendChild(detailTr);
+      expandBtn.addEventListener("click",()=>{
+        const opened=detailTr.style.display!=="none";
+        detailTr.style.display=opened?"none":"table-row";
+        expandBtn.setAttribute("aria-expanded",String(!opened));
+        expandBtn.textContent=(sample.dossier_number||"Sans dossier")+(opened?"  ＋ Voir les conteneurs":"  − Masquer les conteneurs");
+      });
     });
     if(!active.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="Aucun dossier actuellement au port.";tr.appendChild(td);activeRows.appendChild(tr);}
     const q=el("portHistorySearch").value.trim().toLowerCase(),status=el("portHistoryStatus").value;
@@ -2561,7 +2594,7 @@ async function addContainerPortModule(parent) {
     manifestMeta={dossier,carrier,origin,gate,transportTitle,consignee,pallets,preavis};
     const matches=[...source.toUpperCase().matchAll(/\b[A-Z]{4}\s*\d{7}\b/g)].map(m=>m[0].replace(/\s/g,""));
     const numbers=[...new Set(matches)];
-    return numbers.map(number=>({number,company:carrier,preavis,gate,type:"40",result:"À vérifier"}));
+    return numbers.map(number=>({number,company:carrier,gate,type:"20",result:"À vérifier"}));
   }
   function renderManifestMeta(){
     const host=el("portImportMeta");host.replaceChildren();
@@ -2629,7 +2662,7 @@ async function addContainerPortModule(parent) {
     importRows.forEach((r,i)=>{
       const tr=document.createElement("tr");
       const fields=[
-        ["number","text"],["company","text"],["preavis","date"],["gate","date"],["type","select"]
+        ["number","text"],["company","text"],["gate","date"],["type","select"]
       ];
       fields.forEach(([key,kind])=>{
         const td=document.createElement("td");let input;
@@ -2644,8 +2677,8 @@ async function addContainerPortModule(parent) {
       const result=document.createElement("td");
       const duplicate=records.some(x=>x.container_number===r.number&&x.stage==="at_port");
       const inPark=parkNumbers.has(r.number);
-      result.textContent=duplicate?"Déjà au port":(inPark?"Déjà dans État des conteneurs":(!r.company||!r.preavis||!r.gate?"À compléter":"Prêt"));
-      result.style.color=(duplicate||inPark)?"#b91c1c":(!r.company||!r.preavis||!r.gate?"#b45309":"#166534");
+      result.textContent=duplicate?"Déjà au port":(inPark?"Déjà dans État des conteneurs":(!r.company||!r.gate?"À compléter":"Prêt"));
+      result.style.color=(duplicate||inPark)?"#b91c1c":(!r.company||!r.gate?"#b45309":"#166534");
       tr.appendChild(result);body.appendChild(tr);
     });
     el("portImportReview").style.display=importRows.length?"block":"none";
@@ -2669,8 +2702,8 @@ async function addContainerPortModule(parent) {
   el("portCancelImport").addEventListener("click",()=>{importRows=[];el("portImportReview").style.display="none";el("portManifestFile").value="";manifestMeta={};el("portImportMeta").replaceChildren();ocrMessage("Import annulé.");});
   el("portConfirmImport").addEventListener("click",async()=>{
     if(!importRows.length)return;
-    const invalid=importRows.find(r=>! /^[A-Z]{4}[A-Z0-9]{7}$/.test(r.number)||!r.company||!r.preavis||!r.gate||r.gate<r.preavis);
-    if(invalid){ocrMessage("Corrigez les lignes : numéro, compagnie et deux dates obligatoires. L'entrée port ne peut pas précéder le préavis.");return;}
+    const invalid=importRows.find(r=>! /^[A-Z]{4}[A-Z0-9]{7}$/.test(r.number)||!r.company||!r.gate);
+    if(invalid){ocrMessage("Corrigez les lignes : numéro, compagnie et date d’entrée au port obligatoires.");return;}
     const unique=new Set();
     for(const r of importRows){if(unique.has(r.number)){ocrMessage("Le document contient un numéro en double : "+r.number);return;}unique.add(r.number);}
     const btn=el("portConfirmImport");btn.disabled=true;
@@ -2680,7 +2713,7 @@ async function addContainerPortModule(parent) {
       const skipped=importRows.length-toInsert.length;
       if(!toInsert.length){ocrMessage("Aucun conteneur importé : ils sont déjà au port ou déjà présents dans État des conteneurs.");return;}
       const {data:userData}=await sb.auth.getUser();
-      const payload=toInsert.map(r=>({container_number:r.number,container_company:r.company.trim().toUpperCase(),container_type:r.type,preavis_date:r.preavis,port_entry_date:r.gate,stage:"at_port",created_by:userData.user?.id,dossier_number:manifestMeta.dossier||null,port_origin:manifestMeta.origin||null,transport_title:manifestMeta.transportTitle||null,consignee:manifestMeta.consignee||null,pallets_count:manifestMeta.pallets?Number(manifestMeta.pallets):null}));
+      const payload=toInsert.map(r=>({container_number:r.number,container_company:r.company.trim().toUpperCase(),container_type:r.type,preavis_date:null,port_entry_date:r.gate,stage:"at_port",created_by:userData.user?.id,dossier_number:manifestMeta.dossier||null,port_origin:manifestMeta.origin||null,transport_title:manifestMeta.transportTitle||null,consignee:manifestMeta.consignee||null,pallets_count:manifestMeta.pallets?Number(manifestMeta.pallets):null}));
       const {error}=await sb.from("container_port_tracking").insert(payload);
       if(error)throw error;
       ocrMessage(`${toInsert.length} conteneur(s) importé(s). ${skipped} conteneur(s) ignoré(s) car déjà au port ou dans État des conteneurs.`);
