@@ -2417,115 +2417,108 @@ async function addContainerPortModule(parent) {
   let manifestMeta={};
   function extractManifestRows(raw){
     const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-    let source=String(raw||"");
-    let layout=null;
+    let source=String(raw||""), layout=null;
     if(source.startsWith("__IPSEN_PDF_LAYOUT__")){
       try{layout=JSON.parse(source.slice("__IPSEN_PDF_LAYOUT__".length));source=layout.text||"";}catch(e){layout=null;}
     }
     const lines=source.replace(/\r/g,"\n").split(/\n+/).map(x=>x.replace(/\s+/g," ").trim()).filter(Boolean);
     const dateToken=v=>normalizeDateToken(v);
-    const findLineValue=(labelPatterns,stopPatterns=[])=>{
-      for(const line of lines){
-        for(const pat of labelPatterns){
-          const re=new RegExp(pat,"i");const m=re.exec(line);if(!m)continue;
-          let value=line.slice(m.index+m[0].length).replace(/^\s*[:：#№.-]?\s*/,"").trim();
-          if(value){
-            for(const stop of stopPatterns){const z=new RegExp(stop,"i");const sm=z.exec(value);if(sm)value=value.slice(0,sm.index).trim();}
-            if(value && !/^(?:bureau|totaux|etat de chargement|date|escale|rubrique)$/i.test(value))return value;
-          }
-        }
-      }
-      return "";
-    };
-    const findDate=(labelPatterns)=>{
-      for(let i=0;i<lines.length;i++){
-        for(const pat of labelPatterns){
-          const re=new RegExp(pat,"i"),m=re.exec(lines[i]);if(!m)continue;
-          const own=dateToken(lines[i].slice(m.index+m[0].length))||dateToken(lines[i]);if(own)return own;
-          for(let j=i+1;j<=Math.min(i+2,lines.length-1);j++){const d=dateToken(lines[j]);if(d)return d;}
-        }
-      }
-      return "";
-    };
     let dossier="",carrier="",origin="",gate="",preavis="",transportTitle="",consignee="",pallets="";
     if(layout&&Array.isArray(layout.items)&&layout.items.length){
-      // Extraction spatiale : les valeurs sont lues à droite de leur libellé,
-      // en tenant compte des lignes PDF qui peuvent avoir des coordonnées Y légèrement différentes.
       const items=layout.items.filter(a=>a.str&&String(a.str).trim()).map(a=>({...a,str:String(a.str).trim(),n:norm(a.str)}));
       const rows=[];
-      items.forEach(it=>{let row=rows.find(r=>Math.abs(r.y-it.y)<=4);if(!row){row={y:it.y,items:[]};rows.push(row);}row.items.push(it);});
+      items.forEach(it=>{let row=rows.find(r=>r.page===it.page&&Math.abs(r.y-it.y)<=7);if(!row){row={page:it.page,y:it.y,items:[]};rows.push(row);}row.items.push(it);});
       rows.forEach(r=>r.items.sort((a,b)=>a.x-b.x));
-      const labelAnchor=(patterns)=>{
-        const pats=patterns.map(norm);
+      const labels=[
+        {key:"dossier",pats:["n dossier made","no dossier made"]},
+        {key:"carrier",pats:["transporteur"]},
+        {key:"origin",pats:["port de provenance","port de provonance"]},
+        {key:"preavis",pats:["date d embarquement"]},
+        {key:"gate",pats:["arrivee du"]},
+        {key:"transportTitle",pats:["n de titre de transport","n de tittre de transport"]},
+        {key:"consignee",pats:["destinataire"]},
+        {key:"pallets",pats:["nbre de palettes","nombre de palettes"]}
+      ];
+      const findAnchor=(patterns)=>{
         for(const row of rows){
           for(let i=0;i<row.items.length;i++){
-            let phrase='';
-            for(let j=i;j<Math.min(i+10,row.items.length);j++){
-              phrase=(phrase+' '+row.items[j].n).trim();
-              if(pats.includes(phrase)){
-                const last=row.items[j];
-                return {row,y:row.y,x:row.items[i].x,end:last.x+(last.width||String(last.str).length*5),index:i,lastIndex:j};
-              }
+            let phrase="";
+            for(let j=i;j<Math.min(i+9,row.items.length);j++){
+              phrase=(phrase+" "+row.items[j].n).trim();
+              if(patterns.some(p=>phrase===p||phrase.endsWith(p)||phrase.includes(p)))
+                return {row,x:row.items[i].x,end:row.items[j].x+(row.items[j].width||row.items[j].str.length*4.5),y:row.y,page:row.page};
+              if(patterns.some(p=>p.startsWith(phrase+" ")))continue;
+              if(phrase.length>65)break;
             }
           }
         }
         return null;
       };
-      const rightOfLabel=(patterns,maxDy=18)=>{
-        const a=labelAnchor(patterns);if(!a)return '';
-        const candidates=items.filter(it=>it.x>=a.end-2&&Math.abs(it.y-a.y)<=maxDy&&it.n&&!/^(?:moyen de transport|port de provenance|date d embarquement|arrivee du|bureau frontalier|escale no|rubrique no|n de titre de transport|n de tittre de transport|signature|totaux)$/.test(it.n));
+      const valid={
+        dossier:v=>/^[A-Z]{2}\d{6,}$/i.test(v.replace(/\s/g,"")),
+        carrier:v=>/^[A-Z][A-Z0-9 .&'-]{1,25}$/i.test(v)&&!/(bureau|escale|totaux|etat|moyen)/i.test(v),
+        origin:v=>/^[A-Z][A-Z .'-]{2,30}$/i.test(v)&&!/(bureau|escale|date|transporteur)/i.test(v),
+        preavis:v=>!!dateToken(v),gate:v=>!!dateToken(v),
+        transportTitle:v=>/^[A-Z0-9-]{5,}$/i.test(v),
+        consignee:v=>v.length>5&&!/(signature|totaux|designation|marchandise|poids brut|valeur|eur)/i.test(v),
+        pallets:v=>/^\d{1,5}$/.test(v.trim())
+      };
+      const rightValue=(key,patterns,maxDy=26,maxDx=420)=>{
+        const a=findAnchor(patterns);if(!a)return "";
+        const candidates=items.filter(it=>it.page===a.page&&it.x>=a.end-3&&it.x-a.end<=maxDx&&Math.abs(it.y-a.y)<=maxDy&&valid[key](it.str.trim()));
         candidates.sort((u,v)=>Math.abs(u.y-a.y)-Math.abs(v.y-a.y)||u.x-v.x);
-        return candidates[0]?.str||'';
+        return candidates[0]?.str.trim()||"";
       };
-      const dateRight=(patterns,maxDy=20)=>dateToken(rightOfLabel(patterns,maxDy));
-      const columnText=(headerPatterns,nextHeaderPatterns,kind)=>{
-        const h=labelAnchor(headerPatterns);if(!h)return '';
-        const next=labelAnchor(nextHeaderPatterns);const right=next?(next.x-(kind==='text'?35:0)):h.x+220;
+      dossier=rightValue("dossier",["n dossier made","no dossier made"],35,400);
+      carrier=rightValue("carrier",["transporteur"],35,300);
+      origin=rightValue("origin",["port de provenance","port de provonance"],35,300);
+      preavis=dateToken(rightValue("preavis",["date d embarquement"],40,300));
+      gate=dateToken(rightValue("gate",["arrivee du"],40,300));
+      transportTitle=rightValue("transportTitle",["n de titre de transport","n de tittre de transport"],40,350);
+      const columnValue=(headerPatterns,nextHeaderPatterns,key)=>{
+        const h=findAnchor(headerPatterns);if(!h)return "";
+        const n=findAnchor(nextHeaderPatterns);const right=n?n.x:h.x+150;
         const candidates=[];
-        rows.filter(r=>r.y<h.y-3&&r.y>h.y-85).forEach(r=>r.items.forEach(it=>{
-          if(it.x>=h.x-5&&it.x<right-2&&it.str.trim()&&!/^[:：-]+$/.test(it.str)){
-            if(kind==='number'&&!/^\d{1,5}$/.test(it.str.trim()))return;
-            if(kind==='text'&&/^(signature|totaux|designation|marchandise|poids|valeur|eur|nbre|palettes)$/i.test(it.str.trim()))return;
-            candidates.push({it,dy:h.y-r.y});
-          }
+        rows.filter(r=>r.page===h.page&&((r.y<h.y-5&&r.y>h.y-105)||(r.y>h.y+5&&r.y<h.y+105))).forEach(r=>r.items.forEach(it=>{
+          if(it.x>=h.x-4&&it.x<right-2&&valid[key](it.str.trim()))candidates.push({it,dy:Math.abs(r.y-h.y)});
         }));
-        if(!candidates.length)return '';
-        const minDy=Math.min(...candidates.map(c=>c.dy));
-        return candidates.filter(c=>c.dy<=minDy+17).sort((a,b)=>a.dy-b.dy||a.it.x-b.it.x).map(c=>c.it.str.trim()).join(' ').replace(/\s+/g,' ').trim();
+        candidates.sort((a,b)=>a.dy-b.dy||a.it.x-b.it.x);
+        if(key==="consignee"){
+          const first=candidates[0];if(!first)return "";
+          const near=candidates.filter(c=>Math.abs(c.dy-first.dy)<=18).sort((a,b)=>a.it.x-b.it.x);
+          return near.map(c=>c.it.str.trim()).join(" ").replace(/\s+/g," ").trim();
+        }
+        return candidates[0]?.it.str.trim()||"";
       };
-      dossier=rightOfLabel(['N° Dossier MADE','No Dossier MADE','Dossier MADE']);
-      carrier=rightOfLabel(['Transporteur']);
-      origin=rightOfLabel(['Port de provenance','Port de provonance']);
-      preavis=dateRight(["Date d'Embarquement","Date d’Embarquement"]);
-      gate=dateRight(['Arrivée Du','Arrivee Du']);
-      // Le document fourni contient parfois la coquille « tittre » : les deux graphies sont acceptées.
-      transportTitle=rightOfLabel(['N° de titre de transport','No de titre de transport','N° de tittre de transport','No de tittre de transport']);
-      consignee=columnText(['Destinataire'],['Designation'],'text');
-      pallets=columnText(['Nbre de palettes','Nombre de palettes'],['Nb'],'number');
-      // Nettoyage strict : ne jamais remplacer une valeur absente par un mot de l'en-tête ou du pied de page.
-      if(!/^[A-Z]{2}\d{6,}$/i.test(String(dossier).replace(/\s/g,'')))dossier='';
-      if(/^(bureau|totaux|escale|rade?s|etat)/i.test(carrier))carrier='';
-      if(/^(bureau|totaux|escale|signature)/i.test(consignee))consignee='';
-      if(!/^\d{1,5}$/.test(String(pallets).trim()))pallets='';
-    }else{
-      // OCR images: use conservative label-based extraction. Leave uncertain fields blank
-      // rather than filling them with unrelated footer/header text.
-      dossier=findLineValue(['N\\s*[°º]?\\s*Dossier\\s+MADE\\s*:']);
-      carrier=findLineValue(['Transporteur\\s*:']);origin=findLineValue(['Port de provenance\\s*:']);
-      gate=findDate(['Arrivée?\\s+Du\\s*:']);preavis=findDate(["Date d['’]Embarquement\\s*:"]);
-      transportTitle=findLineValue(['N\\s*[°º]?\\s*de titre de transport\\s*:']);
-      consignee=findLineValue(['Destinataire\\s*:']);pallets=findLineValue(['Nbre de palettes\\s*:']);
+      consignee=columnValue(["destinataire"],["designation des","designation marchandise"],"consignee");
+      pallets=columnValue(["nbre de palettes","nombre de palettes"],["nb"],"pallets");
     }
-    const clean=(v)=>String(v||"").replace(/^\s*[:：-]+|\s*[:：]+$/g,"").trim();
-    dossier=clean(dossier).match(/[A-Z]{2}\d{6,}/i)?.[0]||"";
-    carrier=clean(carrier).split(/Moyen de transport|Port de provenance|Date d['’]Embarquement/i)[0].trim();
-    origin=clean(origin).split(/Date d['’]Embarquement|Arrivée? Du|Escale No/i)[0].trim();
-    gate=dateToken(gate)||dateToken(findDate(["Arrivée?\\s+Du\\s*:"]));
-    preavis=dateToken(preavis)||dateToken(findDate(["Date d['’]Embarquement\\s*:"]));
-    transportTitle=clean(transportTitle).match(/[A-Z0-9-]{5,}/i)?.[0]||"";
-    consignee=clean(consignee).replace(/\s+(?:Designation des Marchandise|Nbre de palettes|Poids Brut|Valeur).*$/i,"").trim();
-    pallets=(String(pallets||"").match(/\b\d{1,5}\b/)||[])[0]||"";
-    manifestMeta={dossier,carrier,origin,gate,transportTitle,consignee,pallets};
+    // Fallback from reconstructed text lines. It is intentionally conservative.
+    const valueAfter=(patterns,validator)=>{
+      for(let i=0;i<lines.length;i++){
+        const n=norm(lines[i]);if(!patterns.some(p=>n.includes(norm(p))))continue;
+        const inline=lines[i].replace(/^[^:：]*[:：]?\s*/,"").trim();
+        if(inline&&validator(inline))return inline;
+        for(let j=i+1;j<=Math.min(i+3,lines.length-1);j++)if(validator(lines[j].trim()))return lines[j].trim();
+      }
+      return "";
+    };
+    dossier=dossier||valueAfter(["N° Dossier MADE","No Dossier MADE"],v=>/^[A-Z]{2}\d{6,}$/i.test(v.replace(/\s/g,"")));
+    carrier=carrier||valueAfter(["Transporteur"],v=>/^[A-Z][A-Z0-9 .&'-]{1,25}$/i.test(v)&&!/(bureau|escale|totaux)/i.test(v));
+    origin=origin||valueAfter(["Port de provenance","Port de provonance"],v=>/^[A-Z][A-Z .'-]{2,30}$/i.test(v));
+    preavis=preavis||dateToken(valueAfter(["Date d'Embarquement","Date d’Embarquement"],v=>!!dateToken(v)));
+    gate=gate||dateToken(valueAfter(["Arrivée Du","Arrivee Du"],v=>!!dateToken(v)));
+    transportTitle=transportTitle||valueAfter(["N° de titre de transport","N° de tittre de transport"],v=>/^[A-Z0-9-]{5,}$/i.test(v));
+    consignee=consignee||valueAfter(["Destinataire"],v=>v.length>5&&!/(signature|totaux|designation|marchandise)/i.test(v));
+    pallets=pallets||valueAfter(["Nbre de palettes"],v=>/^\d{1,5}$/.test(v.trim()));
+    dossier=String(dossier||"").match(/[A-Z]{2}\d{6,}/i)?.[0]||"";
+    carrier=String(carrier||"").replace(/^(?:[:：-]|\s)+/,"").trim();
+    origin=String(origin||"").replace(/^(?:[:：-]|\s)+/,"").trim();
+    gate=dateToken(gate);preavis=dateToken(preavis);
+    transportTitle=String(transportTitle||"").match(/[A-Z0-9-]{5,}/i)?.[0]||"";
+    consignee=String(consignee||"").replace(/\s+/g," ").trim();
+    pallets=String(pallets||"").match(/\b\d{1,5}\b/)?.[0]||"";
+    manifestMeta={dossier,carrier,origin,gate,transportTitle,consignee,pallets,preavis};
     const matches=[...source.toUpperCase().matchAll(/\b[A-Z]{4}\s*\d{7}\b/g)].map(m=>m[0].replace(/\s/g,""));
     const numbers=[...new Set(matches)];
     return numbers.map(number=>({number,company:carrier,preavis,gate,type:"40",result:"À vérifier"}));
