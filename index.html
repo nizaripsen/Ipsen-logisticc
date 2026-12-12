@@ -2200,6 +2200,37 @@ async function addContainerPortModule(parent) {
     <div class="filters"><input id="portHistorySearch" placeholder="Rechercher numéro ou compagnie"><select id="portHistoryStatus"><option value="all">Tous les états</option><option value="at_port">Au port</option><option value="transferred">Transféré vers IPSEN</option></select></div>
     <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Entrée IPSEN</th><th>Délai</th><th>Saisi par</th><th>Statut</th></tr></thead><tbody id="portHistoryRows"></tbody></table></div>
   `;
+  const portStyle=document.createElement("style");
+  portStyle.textContent=`
+    #containerPortManagementView{font-size:15px;line-height:1.55;color:#17324d}
+    #containerPortManagementView h1{font-size:clamp(25px,3vw,32px);font-weight:800;letter-spacing:-.4px;color:#123b63;margin:4px 0 8px}
+    #containerPortManagementView h3{font-size:19px;font-weight:800;color:#123b63;margin:24px 0 12px}
+    #containerPortManagementView>p{font-size:15px;color:#52677d;line-height:1.65}
+    #containerPortManagementView .stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}
+    #containerPortManagementView .stat{background:linear-gradient(145deg,#fff,#f2f7fc);border:1px solid #d8e5f1;border-radius:16px;padding:18px 16px;box-shadow:0 5px 16px rgba(20,55,90,.07);min-height:105px}
+    #containerPortManagementView .stat-label{font-size:13px;font-weight:700;color:#52677d;line-height:1.4;margin-bottom:9px}
+    #containerPortManagementView .stat-value{font-size:30px;font-weight:850;line-height:1.1;color:#087b61;font-variant-numeric:tabular-nums}
+    #containerPortManagementView .filters{display:grid;grid-template-columns:repeat(3,minmax(170px,1fr));gap:14px;background:#f5f9fd;border:1px solid #dce8f3;border-radius:14px;padding:16px;margin:14px 0}
+    #containerPortManagementView label{font-size:14px;font-weight:750;color:#294966;margin-bottom:7px;display:block}
+    #containerPortManagementView input,#containerPortManagementView select{font-size:15px;min-height:44px;border:1px solid #cbd9e7;border-radius:10px;padding:9px 12px;max-width:100%;box-sizing:border-box}
+    #containerPortManagementView .table-wrap{border:1px solid #d9e5ef;border-radius:14px;overflow:auto;margin:12px 0 22px;background:#fff;box-shadow:0 4px 14px rgba(20,55,90,.045)}
+    #containerPortManagementView table{width:100%;border-collapse:separate;border-spacing:0;min-width:850px;font-size:14px}
+    #containerPortManagementView th{position:sticky;top:0;background:#eaf2fb;color:#17466f;font-size:12px;font-weight:850;letter-spacing:.45px;text-transform:uppercase;padding:14px 12px;white-space:nowrap;border-bottom:1px solid #d3e1ee}
+    #containerPortManagementView td{padding:14px 12px;font-size:14px;line-height:1.45;border-bottom:1px solid #e8eef4;color:#29445d;vertical-align:middle}
+    #containerPortManagementView tbody tr:nth-child(even){background:#f8fbfe}
+    #containerPortManagementView tbody tr:hover{background:#eff7ff}
+    #containerPortManagementView #portActiveRows td:first-child{font-weight:850;color:#123b63;letter-spacing:.2px}
+    #containerPortManagementView #portActiveRows td:nth-child(2){font-weight:750;color:#087b61}
+    #containerPortManagementView #portActiveRows td:last-child{min-width:150px}
+    #containerPortManagementView #portActiveRows button{font-size:13px;font-weight:800;border-radius:10px;padding:10px 13px;min-height:40px;white-space:nowrap}
+    #containerPortManagementView #portActiveRows button.port-delete-btn{background:#fff1f0!important;color:#b42318!important;border:1px solid #f4b8b3!important;box-shadow:none}
+    #containerPortManagementView #portActiveRows button.port-delete-btn:hover{background:#fee4e2!important}
+    #containerPortManagementView button:disabled{opacity:.55;cursor:wait}
+    #containerPortManagementView #portMsg,#containerPortManagementView #portOcrMsg{font-size:14px;font-weight:700}
+    @media(max-width:850px){#containerPortManagementView .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#containerPortManagementView .filters{grid-template-columns:1fr}}
+    @media(max-width:480px){#containerPortManagementView .stats-grid{grid-template-columns:1fr 1fr;gap:8px}#containerPortManagementView .stat{padding:13px;min-height:90px}#containerPortManagementView .stat-value{font-size:25px}}
+  `;
+  section.appendChild(portStyle);
   parent.appendChild(section);
   const el=id=>section.querySelector("#"+id);
   let records=[], companies=["MESSINA","CTN","MSC","AKKON","TUNISHIP"];
@@ -2257,7 +2288,7 @@ async function addContainerPortModule(parent) {
       const action=document.createElement("td");action.style.display="flex";action.style.gap="6px";action.style.flexWrap="wrap";
       const btn=document.createElement("button");btn.type="button";btn.className="btn-green";btn.textContent="Transférer vers IPSEN";
       btn.addEventListener("click",()=>transfer(r,btn));action.appendChild(btn);
-      const del=document.createElement("button");del.type="button";del.className="btn-light";del.textContent="Supprimer";del.style.color="#b91c1c";
+      const del=document.createElement("button");del.type="button";del.className="btn-light port-delete-btn";del.textContent="🗑 Supprimer";del.title="Supprimer uniquement cet enregistrement du port";
       del.addEventListener("click",()=>deletePortRecord(r,del));action.appendChild(del);
       tr.appendChild(action);activeRows.appendChild(tr);
     });
@@ -2277,9 +2308,12 @@ async function addContainerPortModule(parent) {
     if(!window.confirm(`Supprimer ${r.container_number} de la liste des conteneurs au port ? Cette action ne supprime aucune opération du parc IPSEN.`))return;
     button.disabled=true;
     try{
-      const {error}=await sb.from("container_port_tracking").delete().eq("id",r.id).eq("stage","at_port");
+      const {error,count}=await sb.from("container_port_tracking").delete({count:"exact"}).eq("id",r.id).eq("stage","at_port");
       if(error)throw error;
-      el("portMsg").textContent=`${r.container_number} supprimé de la liste du port.`;
+      if(count===0)throw new Error("Aucune ligne supprimée. La politique RLS DELETE de Supabase bloque probablement la suppression, ou cet enregistrement n'est plus au statut Au port. Il faut autoriser DELETE pour les utilisateurs habilités dans container_port_tracking.");
+      records=records.filter(x=>String(x.id)!==String(r.id));
+      el("portMsg").textContent=`${r.container_number} supprimé de la liste du port. L'historique des mouvements IPSEN est conservé.`;
+      render();
       await refresh();
     }catch(err){el("portMsg").textContent="Suppression impossible : "+(err.message||"vérifiez les droits Supabase.");}
     finally{button.disabled=false;}
