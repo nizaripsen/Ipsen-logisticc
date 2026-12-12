@@ -2477,43 +2477,48 @@ async function addContainerPortModule(parent) {
       transportTitle=rightValue("transportTitle",["n de titre de transport","n de tittre de transport"],40,350);
       const columnValue=(headerPatterns,nextHeaderPatterns,key)=>{
         const h=findAnchor(headerPatterns);if(!h)return "";
-        // Après rotation PDF, la coordonnée X des valeurs peut être légèrement à gauche
-        // de celle de l'en-tête. On choisit donc la colonne par proximité horizontale,
-        // plutôt que par une borne X rigide (qui faisait lire l'Expéditeur à la place
-        // du Destinataire, ou le chiffre 1 à la place du nombre de palettes).
-        const candidates=[];
-        rows.filter(r=>r.page===h.page&&r.y>h.y+4&&r.y<h.y+(key==="consignee"?145:105)).forEach(r=>{
-          r.items.forEach(it=>{
-            if(valid[key](it.str.trim())) candidates.push({it,y:r.y,dy:r.y-h.y,dx:Math.abs(it.x-h.x)});
-          });
-        });
-        if(!candidates.length)return "";
         if(key==="consignee"){
-          // Sélectionner le groupe de texte dont l'alignement est le plus proche
-          // de la colonne Destinataire, puis concaténer ses lignes (2 ou 3 lignes possibles).
-          const xs=[...new Set(candidates.map(c=>Math.round(c.it.x/8)*8))];
-          xs.sort((a,b)=>Math.abs(a-h.x)-Math.abs(b-h.x));
-          const chosenX=xs[0];
-          const selected=candidates.filter(c=>Math.abs(c.it.x-chosenX)<=12)
-            .sort((a,b)=>a.y-b.y);
-          const out=[];let lastY=null;
-          for(const c of selected){
-            const value=c.it.str.trim();
-            if(/^(signature|totaux|designation|marchandise|poids brut|valeur|eur)$/i.test(value))continue;
-            if(lastY!==null&&c.y-lastY>30)break;
-            out.push(value);lastY=c.y;
+          // La colonne Destinataire est distincte de l'Expéditeur et de la désignation.
+          // On ne prend que les mots placés juste sous son en-tête et dans sa bande horizontale.
+          const picked=[];
+          rows.filter(r=>r.page===h.page&&r.y>=h.y+18&&r.y<=h.y+105).forEach(r=>{
+            const rowWords=r.items.filter(it=>it.x>=h.x-8&&it.x<=h.x+112);
+            if(rowWords.length){
+              const value=rowWords.sort((a,b)=>a.x-b.x).map(it=>it.str.trim()).join(" ").trim();
+              if(value && !/^(signature|totaux|designation|marchandise|poids brut|valeur|eur)$/i.test(value))
+                picked.push({y:r.y,value});
+            }
+          });
+          picked.sort((a,b)=>a.y-b.y);
+          const out=[];
+          for(const p of picked){
+            if(out.length && p.y-picked[picked.indexOf(p)-1].y>24)break;
+            if(!/(signature|cachet|totaux|designation|marchandise|poids brut|valeur|eur)/i.test(p.value))
+              out.push(p.value);
           }
           return out.join(" ").replace(/\s+/g," ").trim();
         }
-        // Le nombre de palettes est le nombre valide le plus proche horizontalement
-        // de l'en-tête, puis le plus proche verticalement sous cet en-tête.
-        candidates.sort((a,b)=>a.dx-b.dx||a.dy-b.dy);
-        return candidates[0]?.it.str.trim()||"";
+        if(key==="pallets"){
+          // Le total des palettes est sous le libellé "Nbre de palettes".
+          // La colonne Nb et les totaux sont à droite / plus bas : ils sont exclus.
+          const candidates=[];
+          rows.filter(r=>r.page===h.page&&r.y>=h.y+10&&r.y<=h.y+70).forEach(r=>{
+            r.items.forEach(it=>{
+              const dx=it.x-h.x;
+              if(dx>=-8&&dx<=105&&valid.pallets(it.str.trim()))
+                candidates.push({value:it.str.trim(),dy:r.y-h.y,dx});
+            });
+          });
+          candidates.sort((a,b)=>a.dy-b.dy||a.dx-b.dx);
+          return candidates[0]?.value||"";
+        }
+        return "";
       };
       consignee=columnValue(["destinataire"],["designation des","designation marchandise"],"consignee");
       pallets=columnValue(["nbre de palettes","nombre de palettes","nombre de colis","nbre de colis"],["nb"],"pallets");
     }
-    // Fallback from reconstructed text lines. It is intentionally conservative.
+    // Fallback from reconstructed text lines is used only for non-layout documents.
+    // For positioned PDF text, never replace a missing field with an unrelated next line.
     const valueAfter=(patterns,validator)=>{
       for(let i=0;i<lines.length;i++){
         const n=norm(lines[i]);if(!patterns.some(p=>n.includes(norm(p))))continue;
@@ -2529,14 +2534,14 @@ async function addContainerPortModule(parent) {
     preavis=preavis||dateToken(valueAfter(["Date d'Embarquement","Date d’Embarquement"],v=>!!dateToken(v)));
     gate=gate||dateToken(valueAfter(["Arrivée Du","Arrivee Du"],v=>!!dateToken(v)));
     transportTitle=transportTitle||valueAfter(["N° de titre de transport","N° de tittre de transport"],v=>/^[A-Z0-9-]{5,}$/i.test(v));
-    consignee=consignee||valueAfter(["Destinataire"],v=>v.length>5&&!/(signature|totaux|designation|marchandise)/i.test(v));
+    if(!layout)consignee=consignee||valueAfter(["Destinataire"],v=>v.length>5&&!/(signature|totaux|designation|marchandise)/i.test(v));
     if(consignee && /^(SOCIETE|SOCIÉTÉ)\s+LA$/i.test(consignee) && layout){
       const rawLines=String(layout.text||"").split(/\n+/).map(x=>x.trim()).filter(Boolean);
       const at=rawLines.findIndex(x=>/^SOCI[EÉ]T[EÉ]\s+LA$/i.test(x));
       if(at>=0){const tail=rawLines.slice(at+1,at+4).filter(x=>x.length>1&&!/^(designation|marchandise|signature|totaux)/i.test(x));if(tail.length)consignee=[rawLines[at],...tail].join(" ").replace(/\s+/g," ").trim();}
     }
-    pallets=pallets||valueAfter(["Nbre de palettes","Nombre de palettes","Nombre de colis","Nbre de colis"],v=>/^\d{1,5}$/.test(v.trim()));
-    pallets=pallets||valueAfter(["Nbre de palettes"],v=>/^\d{1,5}$/.test(v.trim()));
+    if(!layout)pallets=pallets||valueAfter(["Nbre de palettes","Nombre de palettes","Nombre de colis","Nbre de colis"],v=>/^\d{1,5}$/.test(v.trim()));
+    if(!layout)pallets=pallets||valueAfter(["Nbre de palettes"],v=>/^\d{1,5}$/.test(v.trim()));
     dossier=String(dossier||"").match(/[A-Z]{2}\d{6,}/i)?.[0]||"";
     carrier=String(carrier||"").replace(/^(?:[:：-]|\s)+/,"").trim();
     origin=String(origin||"").replace(/^(?:[:：-]|\s)+/,"").trim();
