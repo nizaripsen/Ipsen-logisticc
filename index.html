@@ -1317,6 +1317,25 @@ async function loadPortal(user, profile) {
       panel.querySelector("#subcontractorPointageSection")?.classList.toggle("hide",!showPointage);
       [[stockBtn,showStock],[panel.querySelector("#showInteriorStockSection"),showInterior],[containersBtn,showContainers],[bonsBtn,showBons],[panel.querySelector("#showExitRequestsSection"),showRequests],[panel.querySelector("#showInventoryReminderSection"),showInventoryReminders],[panel.querySelector("#showSubcontractorPointageSection"),showPointage],[panel.querySelector("#showTrackingDashboard"),showTracking],[panel.querySelector("#showVacantLocationsSection"),showVacant],[panel.querySelector("#showPortContainersSection"),showPort],[panel.querySelector("#Section"),]].forEach(([btn,active])=>{if(!btn)return;btn.className="section-nav-button "+(active?"btn-green":"btn-light");btn.setAttribute("aria-pressed",String(active));});
       if(!showContainers){panel.querySelector("#importExcelPanel")?.classList.add("hide");panel.querySelector("#newEscaleForm")?.classList.add("hide");}
+      // Navigation ergonomique : après le choix d'une rubrique, amener automatiquement
+      // l'utilisateur au début de son contenu pour éviter le défilement manuel.
+      const scrollTargets={
+        stock: stockView,
+        interior: panel.querySelector("#interiorStockManagementView"),
+        containers: containersView,
+        bons: panel.querySelector("#returnBonsSection"),
+        port: panel.querySelector("#containerPortManagementView"),
+        tracking: panel.querySelector("#containerTrackingDashboard"),
+        vacant: panel.querySelector("#vacantLocationsDashboard"),
+        requests: panel.querySelector("#refreshRequests")?.closest("section"),
+        inventoryReminders: panel.querySelector("#inventoryReminderSection"),
+        pointage: panel.querySelector("#subcontractorPointageSection")
+      };
+      const scrollTarget=scrollTargets[which];
+      if(scrollTarget){
+        scrollTarget.style.scrollMarginTop="18px";
+        requestAnimationFrame(()=>scrollTarget.scrollIntoView({behavior:"smooth",block:"start"}));
+      }
     };
     stockBtn.addEventListener("click",()=>showSection("stock"));
     panel.querySelector("#showInteriorStockSection")?.addEventListener("click",()=>showSection("interior"));
