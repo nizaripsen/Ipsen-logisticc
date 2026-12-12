@@ -2725,6 +2725,24 @@ async function addContainerPortModule(parent) {
     finally{button.disabled=false;}
   });
   el("portCancelImport").addEventListener("click",()=>{importRows=[];el("portImportReview").style.display="none";el("portManifestFile").value="";manifestMeta={};el("portImportMeta").replaceChildren();ocrMessage("Import annulé.");});
+  // Vérifie le numéro de dossier dans les deux historiques avant tout nouvel import.
+  // Un dossier déjà connu ne doit jamais être réintroduit au port comme un nouveau dossier.
+  async function findExistingDossier(dossierNumber){
+    const dossier=String(dossierNumber||"").trim().toUpperCase().replace(/\s+/g,"");
+    if(!dossier)return {found:false};
+    const [portResult,movementResult]=await Promise.all([
+      sb.from("container_port_tracking").select("container_number,stage").eq("dossier_number",dossier).limit(1000),
+      sb.from("container_movements").select("container_number").eq("dossier_number",dossier).limit(1000)
+    ]);
+    if(portResult.error)throw new Error("Vérification du dossier impossible dans le suivi du port : "+portResult.error.message);
+    if(movementResult.error)throw new Error("Vérification du dossier impossible dans État des conteneurs : "+movementResult.error.message);
+    const portRows=portResult.data||[],movementRows=movementResult.data||[];
+    const numbers=new Set([...portRows,...movementRows].map(r=>String(r.container_number||"").trim().toUpperCase()).filter(Boolean));
+    if(!numbers.size)return {found:false};
+    const atPort=portRows.filter(r=>r.stage==="at_port").length;
+    const transferred=portRows.filter(r=>r.stage==="transferred").length;
+    return {found:true,dossier,total:numbers.size,atPort,transferred,movements:movementRows.length};
+  }
   el("portConfirmImport").addEventListener("click",async()=>{
     if(!importRows.length)return;
     const invalid=importRows.find(r=>! /^[A-Z]{4}[A-Z0-9]{7}$/.test(r.number)||!r.company||!r.gate||!(r.preavis||manifestMeta.preavis));
@@ -2733,6 +2751,15 @@ async function addContainerPortModule(parent) {
     for(const r of importRows){if(unique.has(r.number)){ocrMessage("Le document contient un numéro en double : "+r.number);return;}unique.add(r.number);}
     const btn=el("portConfirmImport");btn.disabled=true;
     try{
+      const existingDossier=await findExistingDossier(manifestMeta.dossier);
+      if(existingDossier.found){
+        const details=[];
+        if(existingDossier.atPort)details.push(existingDossier.atPort+" encore(s) au port");
+        if(existingDossier.transferred)details.push(existingDossier.transferred+" transféré(s) vers IPSEN");
+        if(existingDossier.movements)details.push(existingDossier.movements+" déjà enregistré(s) dans État des conteneurs");
+        ocrMessage(`⚠️ DOSSIER DÉJÀ EN COURS / TRAITÉ : ${existingDossier.dossier}. ${existingDossier.total} conteneur(s) déjà connu(s)${details.length?" — "+details.join(", "):""}. Import bloqué pour éviter les doublons. Consultez le dossier existant dans le suivi.`);
+        return;
+      }
       const parkNumbers=await getAlreadyInPark(importRows.map(r=>r.number));
       const toInsert=importRows.filter(r=>!records.some(x=>x.container_number===r.number&&x.stage==="at_port")&&!parkNumbers.has(r.number));
       const skipped=importRows.length-toInsert.length;
