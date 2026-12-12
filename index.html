@@ -2619,7 +2619,7 @@ async function addContainerPortModule(parent) {
     manifestMeta={dossier,carrier,origin,gate,transportTitle,consignee,pallets,preavis};
     const matches=[...source.toUpperCase().matchAll(/\b[A-Z]{4}\s*\d{7}\b/g)].map(m=>m[0].replace(/\s/g,""));
     const numbers=[...new Set(matches)];
-    return numbers.map(number=>({number,company:carrier,gate,type:"20",result:"À vérifier"}));
+    return numbers.map(number=>({number,company:carrier,preavis:preavis||manifestMeta.preavis||"",gate,type:"20",result:"À vérifier"}));
   }
   function renderManifestMeta(){
     const host=el("portImportMeta");host.replaceChildren();
@@ -2727,8 +2727,8 @@ async function addContainerPortModule(parent) {
   el("portCancelImport").addEventListener("click",()=>{importRows=[];el("portImportReview").style.display="none";el("portManifestFile").value="";manifestMeta={};el("portImportMeta").replaceChildren();ocrMessage("Import annulé.");});
   el("portConfirmImport").addEventListener("click",async()=>{
     if(!importRows.length)return;
-    const invalid=importRows.find(r=>! /^[A-Z]{4}[A-Z0-9]{7}$/.test(r.number)||!r.company||!r.gate);
-    if(invalid){ocrMessage("Corrigez les lignes : numéro, compagnie et date d’entrée au port obligatoires.");return;}
+    const invalid=importRows.find(r=>! /^[A-Z]{4}[A-Z0-9]{7}$/.test(r.number)||!r.company||!r.gate||!(r.preavis||manifestMeta.preavis));
+    if(invalid){ocrMessage("Import impossible : vérifiez le numéro, la compagnie et les dates. La date d’Embarquement (préavis) est conservée automatiquement depuis le PDF, sans apparaître dans le tableau.");return;}
     const unique=new Set();
     for(const r of importRows){if(unique.has(r.number)){ocrMessage("Le document contient un numéro en double : "+r.number);return;}unique.add(r.number);}
     const btn=el("portConfirmImport");btn.disabled=true;
@@ -2738,7 +2738,7 @@ async function addContainerPortModule(parent) {
       const skipped=importRows.length-toInsert.length;
       if(!toInsert.length){ocrMessage("Aucun conteneur importé : ils sont déjà au port ou déjà présents dans État des conteneurs.");return;}
       const {data:userData}=await sb.auth.getUser();
-      const payload=toInsert.map(r=>({container_number:r.number,container_company:r.company.trim().toUpperCase(),container_type:r.type,preavis_date:null,port_entry_date:r.gate,stage:"at_port",created_by:userData.user?.id,dossier_number:manifestMeta.dossier||null,port_origin:manifestMeta.origin||null,transport_title:manifestMeta.transportTitle||null,consignee:manifestMeta.consignee||null,pallets_count:manifestMeta.pallets?Number(manifestMeta.pallets):null}));
+      const payload=toInsert.map(r=>({container_number:r.number,container_company:r.company.trim().toUpperCase(),container_type:r.type,preavis_date:r.preavis||manifestMeta.preavis,port_entry_date:r.gate,stage:"at_port",created_by:userData.user?.id,dossier_number:manifestMeta.dossier||null,port_origin:manifestMeta.origin||null,transport_title:manifestMeta.transportTitle||null,consignee:manifestMeta.consignee||null,pallets_count:manifestMeta.pallets?Number(manifestMeta.pallets):null}));
       const {error}=await sb.from("container_port_tracking").insert(payload);
       if(error)throw error;
       ocrMessage(`${toInsert.length} conteneur(s) importé(s). ${skipped} conteneur(s) ignoré(s) car déjà au port ou dans État des conteneurs.`);
