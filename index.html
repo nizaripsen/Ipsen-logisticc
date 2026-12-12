@@ -2499,9 +2499,8 @@ async function addContainerPortModule(parent) {
       // sur deux lignes visuelles. La coordonnée X est inversée par la rotation,
       // il faut élargir la bande vers la gauche et lire les fragments de droite à gauche.
       const consigneeLines=columnRows(
-        ["destinataire"], -45, 70, 28, 78,
-        /^(?:designation|marchandise|ceramic tiles|totaux|signature|cachet|poids brut|valeur|eur)\b/i,
-        true
+        ["destinataire"], -5, 100, 25, 70,
+        /^(?:designation|marchandise|ceramic tiles|totaux|signature|cachet|poids brut|valeur|eur)\b/i
       );
       if(consigneeLines.length){
         const firstY=consigneeLines[0].y;
@@ -2516,7 +2515,7 @@ async function addContainerPortModule(parent) {
       // Nbre de palettes dans les coordonnées viewport. Bande étroite pour exclure
       // N Rub (1), Nb, Poids brut et la ligne Totaux.
       const paletteCells=columnRows(
-        ["nbre de palettes","nombre de palettes"], -75, -25, 12, 48,
+        ["nbre de palettes","nombre de palettes"], 55, 100, 10, 50,
         /^(?:nb|poids|valeur|totaux|signature)\b/i
       );
       const paletteCandidate=paletteCells
