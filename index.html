@@ -2369,19 +2369,44 @@ async function addContainerPortModule(parent) {
     if(!history.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent="Aucun historique.";tr.appendChild(td);hist.appendChild(tr);}
   }
   async function deletePortRecord(r,button){
-    if(r.stage!=="at_port")return;
+    if(r.stage!=="at_port"){
+      el("portMsg").textContent="Suppression refusée : ce conteneur n'est plus au port.";
+      return;
+    }
     if(!window.confirm(`Supprimer ${r.container_number} de la liste des conteneurs au port ? Cette action ne supprime aucune opération du parc IPSEN.`))return;
+    const oldText=button.textContent;
     button.disabled=true;
+    button.textContent="Suppression…";
+    el("portMsg").textContent=`Suppression de ${r.container_number}…`;
     try{
-      const {error,count}=await sb.from("container_port_tracking").delete({count:"exact"}).eq("id",r.id).eq("stage","at_port");
+      // Supabase RLS must authorize DELETE for administrators on container_port_tracking.
+      const {data:userData,error:userError}=await sb.auth.getUser();
+      if(userError)throw userError;
+      if(!userData?.user)throw new Error("Session expirée. Reconnectez-vous.");
+      const {data:profile,error:profileError}=await sb.from("profiles").select("role").eq("id",userData.user.id).single();
+      if(profileError)throw new Error("Impossible de vérifier vos droits : "+profileError.message);
+      if(profile?.role!=="admin")throw new Error("Seul un administrateur peut supprimer un conteneur au port.");
+      const {data:deletedRows,error}=await sb.from("container_port_tracking")
+        .delete()
+        .eq("id",r.id)
+        .eq("stage","at_port")
+        .select("id");
       if(error)throw error;
-      if(count===0)throw new Error("Aucune ligne supprimée. La politique RLS DELETE de Supabase bloque probablement la suppression, ou cet enregistrement n'est plus au statut Au port. Il faut autoriser DELETE pour les utilisateurs habilités dans container_port_tracking.");
+      if(!deletedRows||deletedRows.length===0){
+        throw new Error("Aucune ligne supprimée. La politique RLS DELETE de Supabase n'autorise probablement pas encore les administrateurs sur container_port_tracking. Exécutez le SQL de correction fourni.");
+      }
       records=records.filter(x=>String(x.id)!==String(r.id));
       el("portMsg").textContent=`${r.container_number} supprimé de la liste du port. L'historique des mouvements IPSEN est conservé.`;
       render();
       await refresh();
-    }catch(err){el("portMsg").textContent="Suppression impossible : "+(err.message||"vérifiez les droits Supabase.");}
-    finally{button.disabled=false;}
+    }catch(err){
+      const message=err?.message||"Erreur Supabase inconnue.";
+      el("portMsg").textContent="Suppression impossible : "+message;
+      alert("Suppression impossible : "+message);
+    }finally{
+      button.disabled=false;
+      button.textContent=oldText;
+    }
   }
   async function getAlreadyInPark(numbers){
     const clean=[...new Set((numbers||[]).map(x=>String(x||"").trim().toUpperCase()).filter(Boolean))];
