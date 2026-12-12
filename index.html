@@ -3295,9 +3295,24 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       const active=movements.find(x=>x.container_number===number&&!x.exit_at);
       if(action==="entry"){
         if(active){el("cMsg").textContent="Ce conteneur est déjà enregistré dans le parc. Utilisez la sortie si nécessaire.";return;}
-        const {error}=await sb.from("container_movements").insert({container_number:number,container_company:el("cCompany").value.trim(),container_type:el("cType").value,has_damage:el("cDamage").value,truck_registration:el("cTruck").value.trim(),handled_by:handledBy,intervention_code:handledBy==="TRANSALIA"?activeTransaliaIntervention.code:null,client_id:null,created_by:(await sb.auth.getUser()).data.user?.id});
+        const {data:insertedMovement,error}=await sb.from("container_movements").insert({container_number:number,container_company:el("cCompany").value.trim(),container_type:el("cType").value,has_damage:el("cDamage").value,truck_registration:el("cTruck").value.trim(),handled_by:handledBy,intervention_code:handledBy==="TRANSALIA"?activeTransaliaIntervention.code:null,client_id:null,created_by:(await sb.auth.getUser()).data.user?.id}).select("id").single();
         if(error)throw error;
-        el("cMsg").textContent=`Entrée enregistrée pour ${number}. Date et heure générées automatiquement.`;
+        // Si le conteneur était suivi au port, son entrée au parc clôture automatiquement l'étape "Au port".
+        const {data:portRecord,error:portFindError}=await sb.from("container_port_tracking").select("id,stage").eq("container_number",number).eq("stage","at_port").maybeSingle();
+        if(portFindError){
+          await sb.from("container_movements").delete().eq("id",insertedMovement.id);
+          throw new Error("Entrée parc non finalisée : impossible de vérifier le suivi au port. "+portFindError.message);
+        }
+        if(portRecord){
+          const {data:updatedPort,error:portUpdateError}=await sb.from("container_port_tracking").update({stage:"transferred",transferred_at:new Date().toISOString(),container_movement_id:insertedMovement.id}).eq("id",portRecord.id).eq("stage","at_port").select("id").maybeSingle();
+          if(portUpdateError||!updatedPort){
+            await sb.from("container_movements").delete().eq("id",insertedMovement.id);
+            throw new Error("Le conteneur n'a pas été retiré du statut Au port. Vérifiez la permission UPDATE (RLS) sur container_port_tracking."+(portUpdateError?" "+portUpdateError.message:""));
+          }
+          el("cMsg").textContent=`Entrée enregistrée pour ${number} : transféré automatiquement de Conteneurs au port vers le parc IPSEN.`;
+        }else{
+          el("cMsg").textContent=`Entrée enregistrée pour ${number}. Date et heure générées automatiquement.`;
+        }
       }else{
         if(!active){el("cMsg").textContent="Aucune entrée ouverte trouvée pour ce numéro. Vérifiez le numéro ou enregistrez l'entrée.";return;}
         const exitDamage=window.prompt("Dégâts constatés à la sortie ? Tapez Oui ou Non :","Non");
