@@ -2550,16 +2550,28 @@ async function addContainerPortModule(parent) {
       let text="";const layoutItems=[];
       for(let i=1;i<=pdf.numPages;i++){
         const page=await pdf.getPage(i),content=await page.getTextContent();
+        // IMPORTANT: certains états IPSEN sont enregistrés avec page.rotate=90.
+        // Convertir chaque item vers les coordonnées visibles de la page avant de regrouper les lignes.
+        const viewport=page.getViewport({scale:1,rotation:page.rotate||0});
         const rows=[];
         for(const item of content.items){
           if(!item.str||!item.str.trim())continue;
-          const x=Number(item.transform?.[4]||0),y=Number(item.transform?.[5]||0),str=item.str.trim();
-          layoutItems.push({x,y,str,width:Number(item.width||0),height:Number(item.height||0),page:i});
-          let row=rows.find(r=>Math.abs(r.y-y)<=4);
+          const tr=item.transform||[1,0,0,1,0,0];
+          const px=Number(tr[4]||0),py=Number(tr[5]||0);
+          const start=viewport.convertToViewportPoint(px,py);
+          const vx=Number(tr[0]||1),vy=Number(tr[1]||0),vlen=Math.hypot(vx,vy)||1;
+          const ex=px+(vx/vlen)*Number(item.width||0),ey=py+(vy/vlen)*Number(item.width||0);
+          const end=viewport.convertToViewportPoint(ex,ey);
+          const x=Math.min(start[0],end[0]),y=(start[1]+end[1])/2;
+          const visualWidth=Math.abs(end[0]-start[0]);
+          const visualHeight=Math.max(Number(item.height||0),Math.abs(end[1]-start[1]));
+          const str=item.str.trim();
+          layoutItems.push({x,y,str,width:visualWidth,height:visualHeight,page:i});
+          let row=rows.find(r=>Math.abs(r.y-y)<=5);
           if(!row){row={y,items:[]};rows.push(row);}
           row.items.push({x,str});
         }
-        rows.sort((a,b)=>b.y-a.y);
+        rows.sort((a,b)=>a.y-b.y);
         text+="\n"+rows.map(r=>r.items.sort((a,b)=>a.x-b.x).map(x=>x.str).join(" ")).join("\n");
       }
       if(text.replace(/\s/g,"").length>40)return "__IPSEN_PDF_LAYOUT__"+JSON.stringify({text,items:layoutItems});
