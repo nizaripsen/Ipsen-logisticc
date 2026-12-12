@@ -2445,7 +2445,10 @@ async function addContainerPortModule(parent) {
             let phrase="";
             for(let j=i;j<Math.min(i+9,row.items.length);j++){
               phrase=(phrase+" "+row.items[j].n).trim();
-              if(patterns.some(p=>phrase===p||phrase.endsWith(p)||phrase.includes(p)))
+              // Ne retenir que la séquence exacte du libellé. Avec endsWith/includes,
+              // l'ancre pouvait commencer sur la colonne précédente (ex. Expediteur Destinataire
+              // ou Marchandise Nbre de palettes), ce qui décalait toute la bande X.
+              if(patterns.some(p=>phrase===p))
                 return {row,x:row.items[i].x,end:row.items[j].x+(row.items[j].width||row.items[j].str.length*4.5),y:row.y,page:row.page};
               if(patterns.some(p=>p.startsWith(phrase+" ")))continue;
               if(phrase.length>65)break;
