@@ -2477,34 +2477,38 @@ async function addContainerPortModule(parent) {
       transportTitle=rightValue("transportTitle",["n de titre de transport","n de tittre de transport"],40,350);
       const columnValue=(headerPatterns,nextHeaderPatterns,key)=>{
         const h=findAnchor(headerPatterns);if(!h)return "";
-        const n=findAnchor(nextHeaderPatterns);
-        // Ne prendre que les colonnes situées à droite du titre dans la même ligne d'en-tête.
-        // Certains PDF inversent l'ordre des coordonnées après rotation : dans ce cas, calculer
-        // une largeur de colonne locale plutôt que d'utiliser une borne droite négative.
-        const right=(n&&n.page===h.page&&n.x>h.x+8)?n.x-3:h.x+(key==="consignee"?190:115);
+        // Après rotation PDF, la coordonnée X des valeurs peut être légèrement à gauche
+        // de celle de l'en-tête. On choisit donc la colonne par proximité horizontale,
+        // plutôt que par une borne X rigide (qui faisait lire l'Expéditeur à la place
+        // du Destinataire, ou le chiffre 1 à la place du nombre de palettes).
         const candidates=[];
-        rows.filter(r=>r.page===h.page&&r.y>h.y+4&&r.y<h.y+(key==="consignee"?125:95)).forEach(r=>{
+        rows.filter(r=>r.page===h.page&&r.y>h.y+4&&r.y<h.y+(key==="consignee"?145:105)).forEach(r=>{
           r.items.forEach(it=>{
-            if(it.x>=h.x-8&&it.x<right&&valid[key](it.str.trim()))
-              candidates.push({it,y:r.y,dy:r.y-h.y});
+            if(valid[key](it.str.trim())) candidates.push({it,y:r.y,dy:r.y-h.y,dx:Math.abs(it.x-h.x)});
           });
         });
-        candidates.sort((a,b)=>a.y-b.y||a.it.x-b.it.x);
+        if(!candidates.length)return "";
         if(key==="consignee"){
-          // Le destinataire est souvent réparti sur 2 ou 3 lignes (ex. SOCIETE LA / CENTRALE DU / CERAMIQUE).
-          // Concaténer les lignes successives de la même cellule sans prendre les signatures/totaux.
-          const selected=[];let lastY=null;
-          for(const c of candidates){
+          // Sélectionner le groupe de texte dont l'alignement est le plus proche
+          // de la colonne Destinataire, puis concaténer ses lignes (2 ou 3 lignes possibles).
+          const xs=[...new Set(candidates.map(c=>Math.round(c.it.x/8)*8))];
+          xs.sort((a,b)=>Math.abs(a-h.x)-Math.abs(b-h.x));
+          const chosenX=xs[0];
+          const selected=candidates.filter(c=>Math.abs(c.it.x-chosenX)<=12)
+            .sort((a,b)=>a.y-b.y);
+          const out=[];let lastY=null;
+          for(const c of selected){
             const value=c.it.str.trim();
             if(/^(signature|totaux|designation|marchandise|poids brut|valeur|eur)$/i.test(value))continue;
             if(lastY!==null&&c.y-lastY>30)break;
-            selected.push(value);lastY=c.y;
+            out.push(value);lastY=c.y;
           }
-          return selected.join(" ").replace(/\s+/g," ").trim();
+          return out.join(" ").replace(/\s+/g," ").trim();
         }
-        // Nbre de palettes / nombre de colis : sélectionner le nombre placé sous l'en-tête,
-        // en ignorant les nombres des colonnes Nb, poids et totaux.
-        return candidates.sort((a,b)=>a.dy-b.dy)[0]?.it.str.trim()||"";
+        // Le nombre de palettes est le nombre valide le plus proche horizontalement
+        // de l'en-tête, puis le plus proche verticalement sous cet en-tête.
+        candidates.sort((a,b)=>a.dx-b.dx||a.dy-b.dy);
+        return candidates[0]?.it.str.trim()||"";
       };
       consignee=columnValue(["destinataire"],["designation des","designation marchandise"],"consignee");
       pallets=columnValue(["nbre de palettes","nombre de palettes","nombre de colis","nbre de colis"],["nb"],"pallets");
