@@ -2179,7 +2179,9 @@ async function addContainerPortModule(parent) {
       <button id="portReadManifest" type="button" class="btn-light">🔎 Lire le document</button>
       <p id="portOcrMsg" role="status" aria-live="polite"></p>
       <div id="portImportReview" class="table-wrap" style="display:none;margin-top:12px">
-        <p><strong>Vérifiez et corrigez les informations avant de confirmer.</strong></p>
+        <p><strong>Informations détectées dans le document — vérifiez et corrigez avant de confirmer.</strong></p>
+        <div id="portImportMeta" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:12px 0"></div>
+        <h4 style="margin:16px 0 8px;color:#17466e">Conteneurs détectés</h4>
         <div style="overflow-x:auto"><table><thead><tr><th>Conteneur</th><th>Compagnie (Transporteur)</th><th>Date préavis (Embarquement)</th><th>Entrée port (Arrivée du)</th><th>Type</th><th>Résultat</th></tr></thead><tbody id="portImportRows"></tbody></table></div>
         <button id="portConfirmImport" type="button" class="btn-green">Confirmer l’import</button>
         <button id="portCancelImport" type="button" class="btn-light">Annuler</button>
@@ -2193,8 +2195,9 @@ async function addContainerPortModule(parent) {
       <div><label for="portDashCompany">Compagnie</label><select id="portDashCompany"><option value="">Toutes les compagnies</option></select></div>
     </div>
     <div class="table-wrap"><table><thead><tr><th>Compagnie</th><th>Total préavis</th><th>Entrés IPSEN</th><th>En attente</th><th>≤ 3 jours</th><th>> 3 jours</th><th>Délai moyen</th><th>Respect objectif</th></tr></thead><tbody id="portPerformanceRows"><tr><td colspan="8">Chargement…</td></tr></tbody></table></div>
-    <h3>Liste des conteneurs actuellement au port</h3>
-    <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Délai écoulé</th><th>Saisi par</th><th>État</th><th>Action</th></tr></thead><tbody id="portActiveRows"></tbody></table></div>
+    <h3>Dossiers actuellement au port</h3>
+    <p>Vue regroupée par dossier MADE : nombre total de conteneurs, client, date d’escale et franchise restante. Un dossier devient « Partiel » dès qu’un conteneur est transféré au parc IPSEN.</p>
+    <div class="table-wrap"><table><thead><tr><th>N° Dossier MADE</th><th>Compagnie / Transporteur</th><th>Total cadres</th><th>Client / Destinataire</th><th>Date escale</th><th>Franchise restante</th><th>État du dossier</th><th>Conteneurs encore au port / Actions</th></tr></thead><tbody id="portActiveRows"></tbody></table></div>
     <h3>Historique complet des conteneurs au port</h3>
     <p>Les enregistrements transférés restent conservés ici. Le transfert ne supprime jamais l'historique du port.</p>
     <div class="filters"><input id="portHistorySearch" placeholder="Rechercher numéro ou compagnie"><select id="portHistoryStatus"><option value="all">Tous les états</option><option value="at_port">Au port</option><option value="transferred">Transféré vers IPSEN</option></select></div>
@@ -2220,6 +2223,13 @@ async function addContainerPortModule(parent) {
     #containerPortManagementView tbody tr:nth-child(even){background:#f8fbfe}
     #containerPortManagementView tbody tr:hover{background:#eff7ff}
     #containerPortManagementView #portActiveRows td:first-child{font-weight:850;color:#123b63;letter-spacing:.2px}
+    #containerPortManagementView #portActiveRows .port-group-number{display:block;font-weight:850;color:#123b63;margin:3px 0}
+    #containerPortManagementView #portActiveRows .port-group-actions{display:flex;flex-wrap:wrap;gap:7px;min-width:220px}
+    #containerPortManagementView #portActiveRows .port-group-actions button{font-size:12px;min-height:34px;padding:7px 10px}
+    #containerPortManagementView #portActiveRows .port-franchise{font-weight:900;font-size:16px;white-space:nowrap}
+    #containerPortManagementView #portActiveRows .port-status{display:inline-block;padding:5px 10px;border-radius:20px;font-weight:850;white-space:nowrap}
+    #containerPortManagementView #portActiveRows .port-status.au-port{background:#fff4d6;color:#8a5700}
+    #containerPortManagementView #portActiveRows .port-status.partiel{background:#e8f1ff;color:#1556a0}
     #containerPortManagementView #portActiveRows td:nth-child(2){font-weight:750;color:#087b61}
     #containerPortManagementView #portActiveRows td:last-child{min-width:150px}
     #containerPortManagementView #portActiveRows button{font-size:13px;font-weight:800;border-radius:10px;padding:10px 13px;min-height:40px;white-space:nowrap}
@@ -2242,6 +2252,13 @@ async function addContainerPortModule(parent) {
   };
   const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Tunis",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const safeText=v=>String(v??"—");
+  const franchiseDays=company=>["AKKON","CTN"].includes(String(company||"").trim().toUpperCase())?21:12;
+  const franchiseInfo=(company,arrival)=>{
+    if(!arrival)return {remaining:null,label:"Date escale manquante"};
+    const elapsed=Math.max(0,dayDiff(arrival,today())??0),remaining=franchiseDays(company)-elapsed;
+    return {remaining,label:remaining>0?remaining+" jour(s) restant(s)":remaining===0?"0 jour — échéance aujourd’hui":Math.abs(remaining)+" jour(s) dépassé(s)"};
+  };
+  const dossierKey=r=>String(r.dossier_number||"").trim()||"SANS-DOSSIER-"+r.container_number;
   async function loadCompanies(){
     const {data}=await sb.from("container_companies").select("name").order("name");
     if(data)companies=[...new Set([...companies,...data.map(x=>String(x.name||"").trim().toUpperCase()).filter(Boolean)])];
@@ -2249,7 +2266,7 @@ async function addContainerPortModule(parent) {
     el("portDashCompany").innerHTML='<option value="">Toutes les compagnies</option>'+companies.map(x=>`<option value="${x.replace(/"/g,"&quot;")}">${x}</option>`).join("");
   }
   async function refresh(){
-    const {data,error}=await sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,container_movement_id,created_at,created_by_email").order("created_at",{ascending:false}).limit(5000);
+    const {data,error}=await sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,container_movement_id,created_at,created_by_email,dossier_number,port_origin,transport_title,consignee,pallets_count").order("created_at",{ascending:false}).limit(5000);
     if(error){el("portMsg").textContent="Table container_port_tracking indisponible. Exécutez le SQL fourni. "+error.message;return;}
     records=data||[];render();
   }
@@ -2282,17 +2299,32 @@ async function addContainerPortModule(parent) {
     });
     if(!groups.size){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="Aucune donnée pour cette période.";tr.appendChild(td);perf.appendChild(tr);}
     const activeRows=el("portActiveRows");activeRows.replaceChildren();
-    active.forEach(r=>{
-      const days=dayDiff(r.preavis_date,now),tr=document.createElement("tr");
-      [r.container_number,r.container_company,r.container_type+" pieds",r.preavis_date,r.port_entry_date,days===null?"—":days+" jour(s)",r.created_by_email||"—",days>3?"Délai dépassé": "En attente"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);if(v==="Délai dépassé")td.style.color="#b91c1c";tr.appendChild(td);});
-      const action=document.createElement("td");action.style.display="flex";action.style.gap="6px";action.style.flexWrap="wrap";
-      const btn=document.createElement("button");btn.type="button";btn.className="btn-green";btn.textContent="Transférer vers IPSEN";
-      btn.addEventListener("click",()=>transfer(r,btn));action.appendChild(btn);
-      const del=document.createElement("button");del.type="button";del.className="btn-light port-delete-btn";del.textContent="🗑 Supprimer";del.title="Supprimer uniquement cet enregistrement du port";
-      del.addEventListener("click",()=>deletePortRecord(r,del));action.appendChild(del);
-      tr.appendChild(action);activeRows.appendChild(tr);
+    const dossierGroups=new Map();
+    active.forEach(r=>{const key=dossierKey(r);if(!dossierGroups.has(key))dossierGroups.set(key,[]);dossierGroups.get(key).push(r);});
+    [...dossierGroups.entries()].sort((a,b)=>String(a[0]).localeCompare(String(b[0]))).forEach(([key,activeList])=>{
+      const allForDossier=records.filter(r=>dossierKey(r)===key);
+      const sample=allForDossier[0]||activeList[0];
+      const total=allForDossier.length;
+      const transferred=allForDossier.filter(r=>r.stage==="transferred").length;
+      const isPartial=transferred>0&&activeList.length>0;
+      const franchise=franchiseInfo(sample.container_company,sample.port_entry_date);
+      const tr=document.createElement("tr");
+      const values=[sample.dossier_number||"—",sample.container_company||"—",total,sample.consignee||"—",sample.port_entry_date||"—"];
+      values.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});
+      const franchiseTd=document.createElement("td");franchiseTd.className="port-franchise";franchiseTd.textContent=franchise.label;
+      franchiseTd.style.color=franchise.remaining===null?"#64748b":franchise.remaining<0?"#b42318":franchise.remaining===0?"#b7791f":"#087b61";tr.appendChild(franchiseTd);
+      const stateTd=document.createElement("td"),state=document.createElement("span");state.className="port-status "+(isPartial?"partiel":"au-port");state.textContent=isPartial?`Partiel (${transferred}/${total} au parc)`:"Au port";stateTd.appendChild(state);tr.appendChild(stateTd);
+      const action=document.createElement("td"),actions=document.createElement("div");actions.className="port-group-actions";
+      activeList.forEach(r=>{
+        const wrap=document.createElement("div");wrap.style.cssText="border:1px solid #e1eaf2;border-radius:10px;padding:7px 9px;background:#fff;min-width:190px";
+        const num=document.createElement("span");num.className="port-group-number";num.textContent=r.container_number;wrap.appendChild(num);
+        const transferBtn=document.createElement("button");transferBtn.type="button";transferBtn.className="btn-green";transferBtn.textContent="Transférer vers IPSEN";transferBtn.addEventListener("click",()=>transfer(r,transferBtn));wrap.appendChild(transferBtn);
+        const del=document.createElement("button");del.type="button";del.className="btn-light port-delete-btn";del.textContent="Supprimer";del.title="Supprimer uniquement cet enregistrement du port";del.addEventListener("click",()=>deletePortRecord(r,del));wrap.appendChild(del);
+        actions.appendChild(wrap);
+      });
+      action.appendChild(actions);tr.appendChild(action);activeRows.appendChild(tr);
     });
-    if(!active.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="Aucun conteneur actuellement au port.";tr.appendChild(td);activeRows.appendChild(tr);}
+    if(!active.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="Aucun dossier actuellement au port.";tr.appendChild(td);activeRows.appendChild(tr);}
     const q=el("portHistorySearch").value.trim().toLowerCase(),status=el("portHistoryStatus").value;
     const history=records.filter(r=>(status==="all"||r.stage===status)&&(!q||[r.container_number,r.container_company].some(v=>String(v||"").toLowerCase().includes(q))));
     const hist=el("portHistoryRows");hist.replaceChildren();
@@ -2382,60 +2414,81 @@ async function addContainerPortModule(parent) {
     if(m)return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;
     return "";
   }
+  let manifestMeta={};
   function extractManifestRows(raw){
-    // Le texte PDF est fourni sous forme de lignes reconstruites par readManifestFile.
-    const lines=String(raw||"").replace(/\r/g,"\n").split(/\n+/).map(x=>x.replace(/\s+/g," ").trim()).filter(Boolean);
-    const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-    const findValue=(label)=>{
-      const nlabel=norm(label);
+    // Extraction des champs d'en-tête et de la ligne de marchandises du document.
+    const source=String(raw||"").replace(/\r/g,"\n");
+    const lines=source.split(/\n+/).map(x=>x.replace(/\s+/g," ").trim()).filter(Boolean);
+    const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+    const dateFromLabel=(labels)=>{
       for(let i=0;i<lines.length;i++){
         const n=norm(lines[i]);
-        if(n.includes(nlabel)){
-          let value=lines[i].replace(new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),"i"),"").replace(/^\s*[:\-]?\s*/,"").trim();
-          if(!value && lines[i+1]) value=lines[i+1].trim();
-          if(value) return value;
+        if(labels.some(k=>n.includes(norm(k)))){
+          const own=normalizeDateToken(lines[i]);if(own)return own;
+          for(let j=i+1;j<=Math.min(i+2,lines.length-1);j++){const d=normalizeDateToken(lines[j]);if(d)return d;}
         }
       }
       return "";
     };
-    const dateFromLabel=(labels)=>{
+    const valueFromLabel=(labels,stopLabels=[])=>{
+      const stops=stopLabels.map(norm);
       for(let i=0;i<lines.length;i++){
-        const lineNorm=norm(lines[i]);
-        if(labels.some(k=>lineNorm.includes(norm(k)))){
-          const own=normalizeDateToken(lines[i]);
-          if(own)return own;
-          // Dans certains PDF, la valeur est un bloc de texte séparé sur la ligne suivante.
-          for(let j=i+1;j<=Math.min(i+2,lines.length-1);j++){
-            const d=normalizeDateToken(lines[j]);if(d)return d;
-          }
+        const n=norm(lines[i]);
+        const label=labels.find(k=>n.includes(norm(k)));
+        if(!label)continue;
+        const rawLine=lines[i];
+        const re=new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),"i");
+        let value=rawLine.replace(re,"").replace(/^\s*[:#№N°.-]?\s*/,"").trim();
+        // Retire les champs voisins quand le PDF a concaténé plusieurs colonnes sur une ligne.
+        let cut=value.length;
+        for(const stop of stops){const at=norm(value).indexOf(stop);if(at>=0)cut=Math.min(cut,at);}
+        value=value.slice(0,cut).trim();
+        if(value && !/^[：:;,.\-]+$/.test(value))return value;
+        for(let j=i+1;j<=Math.min(i+2,lines.length-1);j++){
+          const candidate=lines[j];
+          if(/^(N°|No\.?\s|Date |Arrivee|Arrivée|Transporteur|Port de|Destinataire|Nbre)/i.test(candidate))break;
+          if(candidate && !stops.some(st=>norm(candidate).startsWith(st)))return candidate;
         }
       }
       return "";
     };
     const preavis=dateFromLabel(["Date d'Embarquement","Date d’Embarquement"]);
-    const gate=dateFromLabel(["Arrivee Du"]);
-    // La compagnie est uniquement la valeur de Transporteur, jamais Bureau Frontalier/Escale.
-    let carrier=findValue("Transporteur");
-    if(!carrier){
-      const ix=lines.findIndex(x=>norm(x).includes("transporteur"));
-      if(ix>=0){
-        carrier=lines[ix].replace(/transporteur/i,"").replace(/^\s*[:\-]?\s*/,"").trim();
-        if(!carrier && lines[ix+1]) carrier=lines[ix+1].trim();
-      }
-    }
-    carrier=carrier.replace(/^(?:[:\-]|\s)+/,"").trim();
-    carrier=carrier.split(/Moyen de transport|Port de provenance|Date d'Embarquement|Date d’Embarquement|Arrivee Du|Bureau Frontalier/i)[0].trim();
-    // Si le moteur PDF a concaténé les colonnes, ne garder que la valeur courte du transporteur.
+    const gate=dateFromLabel(["Arrivee Du","Arrivée Du"]);
+    const dossier=valueFromLabel(["N° Dossier MADE","No Dossier MADE","Dossier MADE"],["TE No","Date de TE","Unite de charge","Navire"])
+      .match(/[A-Z0-9-]{5,}/i)?.[0]||"";
+    let carrier=valueFromLabel(["Transporteur"],["Moyen de transport","Port de provenance","Date d'Embarquement","Arrivee Du","Bureau Frontalier"]);
     carrier=(carrier.match(/[A-Z][A-Z0-9 .'-]{1,24}/i)||[])[0]?.trim()||"";
-    if(!carrier || /^(bureau|escale|frontalier|moyen)/i.test(carrier)) carrier="";
-
-    // Les PDF de pré-manifeste peuvent reconstruire la zone N° / Immat dans un ordre différent
-    // (colonnes PDF). On recherche donc dans le texte complet, mais avec le format ISO strict :
-    // exactement 4 lettres suivies de 7 chiffres. Cela exclut les libellés et références de dossier.
-    const matches=[...String(raw||"").toUpperCase().matchAll(/\b[A-Z]{4}\s*\d{7}\b/g)]
-      .map(m=>m[0].replace(/\s/g,""));
+    if(/^(bureau|escale|frontalier|moyen)/i.test(carrier))carrier="";
+    const origin=valueFromLabel(["Port de provenance","Port de Provenance"],["Date d'Embarquement","Arrivee Du","Escale No","Rubrique No"]);
+    const transportTitle=valueFromLabel(["N° de titre de transport","No de titre de transport","N° titre de transport","Titre de transport"],["Destinataire","N Rub","Nbre de palettes"])
+      .match(/[A-Z0-9-]{5,}/i)?.[0]||"";
+    let consignee=valueFromLabel(["Destinataire"],["Designation des Marchandise","Nbre de palettes","Poids Brut","Valeur"]);
+    // Le destinataire est parfois sur deux lignes dans la zone tableau.
+    if(consignee)consignee=consignee.replace(/\s+(?:Designation des Marchandise|Nbre de palettes).*$/i,"").trim();
+    let pallets=valueFromLabel(["Nbre de palettes","Nombre de palettes","Nbre palettes"],["Poids Brut","Valeur"]);
+    const palletMatch=(pallets.match(/\b\d{1,5}\b/)||[])[0];
+    if(palletMatch)pallets=palletMatch;
+    else{
+      const idx=lines.findIndex(x=>norm(x).includes("nbre de palettes")||norm(x).includes("nombre de palettes"));
+      if(idx>=0){for(let j=idx;j<=Math.min(idx+3,lines.length-1);j++){const m=lines[j].match(/\b\d{1,5}\b/);if(m){pallets=m[0];break;}}}
+    }
+    manifestMeta={dossier,carrier,origin,gate,transportTitle,consignee,pallets};
+    // Les conteneurs sont identifiés uniquement par leur format ISO : 4 lettres + 7 chiffres.
+    const matches=[...source.toUpperCase().matchAll(/\b[A-Z]{4}\s*\d{7}\b/g)].map(m=>m[0].replace(/\s/g,""));
     const numbers=[...new Set(matches)];
     return numbers.map(number=>({number,company:carrier,preavis,gate,type:"40",result:"À vérifier"}));
+  }
+  function renderManifestMeta(){
+    const host=el("portImportMeta");host.replaceChildren();
+    const fields=[
+      ["dossier","N° Dossier MADE"],["carrier","Transporteur"],["origin","Port de provenance"],
+      ["gate","Arrivée Du"],["transportTitle","N° de titre de transport"],["consignee","Destinataire"],["pallets","Nbre de palettes"]
+    ];
+    fields.forEach(([key,label])=>{
+      const wrap=document.createElement("label");wrap.style.cssText="display:block;margin:0;font-size:12px;font-weight:700;color:#40546a";wrap.textContent=label;
+      const input=document.createElement("input");input.type="text";input.value=manifestMeta[key]||"";input.dataset.metaKey=key;input.style.cssText="width:100%;min-width:0;margin:5px 0 0;padding:9px 10px;font-size:13px";
+      input.addEventListener("input",()=>{manifestMeta[key]=input.value;});wrap.appendChild(input);host.appendChild(wrap);
+    });
   }
   async function loadScriptOnce(src,test){
     if(test())return;
@@ -2507,6 +2560,7 @@ async function addContainerPortModule(parent) {
       const raw=await readManifestFile(file);
       importRows=extractManifestRows(raw);
       if(!importRows.length)throw new Error("Aucun numéro de conteneur reconnu. Vérifiez la qualité du document.");
+      renderManifestMeta();
       const foundCompany=importRows[0].company;
       if(foundCompany&&!companies.includes(foundCompany))companies.push(foundCompany);
       ocrMessage(`${importRows.length} conteneur(s) détecté(s). Vérifiez les données ci-dessous.`);
@@ -2514,7 +2568,7 @@ async function addContainerPortModule(parent) {
     }catch(err){ocrMessage("Lecture impossible : "+(err.message||"erreur OCR"));}
     finally{button.disabled=false;}
   });
-  el("portCancelImport").addEventListener("click",()=>{importRows=[];el("portImportReview").style.display="none";el("portManifestFile").value="";ocrMessage("Import annulé.");});
+  el("portCancelImport").addEventListener("click",()=>{importRows=[];el("portImportReview").style.display="none";el("portManifestFile").value="";manifestMeta={};el("portImportMeta").replaceChildren();ocrMessage("Import annulé.");});
   el("portConfirmImport").addEventListener("click",async()=>{
     if(!importRows.length)return;
     const invalid=importRows.find(r=>! /^[A-Z]{4}[A-Z0-9]{7}$/.test(r.number)||!r.company||!r.preavis||!r.gate||r.gate<r.preavis);
@@ -2528,11 +2582,11 @@ async function addContainerPortModule(parent) {
       const skipped=importRows.length-toInsert.length;
       if(!toInsert.length){ocrMessage("Aucun conteneur importé : ils sont déjà au port ou déjà présents dans État des conteneurs.");return;}
       const {data:userData}=await sb.auth.getUser();
-      const payload=toInsert.map(r=>({container_number:r.number,container_company:r.company.trim().toUpperCase(),container_type:r.type,preavis_date:r.preavis,port_entry_date:r.gate,stage:"at_port",created_by:userData.user?.id}));
+      const payload=toInsert.map(r=>({container_number:r.number,container_company:r.company.trim().toUpperCase(),container_type:r.type,preavis_date:r.preavis,port_entry_date:r.gate,stage:"at_port",created_by:userData.user?.id,dossier_number:manifestMeta.dossier||null,port_origin:manifestMeta.origin||null,transport_title:manifestMeta.transportTitle||null,consignee:manifestMeta.consignee||null,pallets_count:manifestMeta.pallets?Number(manifestMeta.pallets):null}));
       const {error}=await sb.from("container_port_tracking").insert(payload);
       if(error)throw error;
       ocrMessage(`${toInsert.length} conteneur(s) importé(s). ${skipped} conteneur(s) ignoré(s) car déjà au port ou dans État des conteneurs.`);
-      importRows=[];el("portImportReview").style.display="none";el("portManifestFile").value="";
+      importRows=[];manifestMeta={};el("portImportReview").style.display="none";el("portImportMeta").replaceChildren();el("portManifestFile").value="";
       await refresh();
     }catch(err){ocrMessage("Import non enregistré : "+(err.message||"vérifiez les droits Supabase."));}
     finally{btn.disabled=false;}
