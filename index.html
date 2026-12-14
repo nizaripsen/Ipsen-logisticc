@@ -2920,18 +2920,23 @@ async function addContainerPortModule(parent) {
   async function findExistingDossier(dossierNumber){
     const dossier=String(dossierNumber||"").trim().toUpperCase().replace(/\s+/g,"");
     if(!dossier)return {found:false};
-    const [portResult,movementResult]=await Promise.all([
-      sb.from("container_port_tracking").select("container_number,stage").eq("dossier_number",dossier).limit(1000),
-      sb.from("container_movements").select("container_number").eq("dossier_number",dossier).limit(1000)
+    const [portResult,movementResult,stockResult]=await Promise.all([
+      sb.from("container_port_tracking").select("container_number,stage").ilike("dossier_number",dossier).limit(1000),
+      sb.from("container_movements").select("container_number").ilike("dossier_number",dossier).limit(1000),
+      // Le dossier peut déjà exister dans le stock extérieur (num_dossier),
+      // même si aucune ligne n'a encore été créée dans les deux tables de conteneurs.
+      sb.from("stock_records").select("num_dossier,statut,esc").ilike("num_dossier",dossier).limit(1000)
     ]);
     if(portResult.error)throw new Error("Vérification du dossier impossible dans le suivi du port : "+portResult.error.message);
     if(movementResult.error)throw new Error("Vérification du dossier impossible dans État des conteneurs : "+movementResult.error.message);
-    const portRows=portResult.data||[],movementRows=movementResult.data||[];
+    if(stockResult.error)throw new Error("Vérification du dossier impossible dans État de stock extérieur : "+stockResult.error.message);
+    const portRows=portResult.data||[],movementRows=movementResult.data||[],stockRows=stockResult.data||[];
     const numbers=new Set([...portRows,...movementRows].map(r=>String(r.container_number||"").trim().toUpperCase()).filter(Boolean));
-    if(!numbers.size)return {found:false};
+    const stockActive=stockRows.filter(r=>String(r.statut||"").trim().toLowerCase()==="en cours");
+    if(!numbers.size&&!stockRows.length)return {found:false};
     const atPort=portRows.filter(r=>r.stage==="at_port").length;
     const transferred=portRows.filter(r=>r.stage==="transferred").length;
-    return {found:true,dossier,total:numbers.size,atPort,transferred,movements:movementRows.length};
+    return {found:true,dossier,total:numbers.size,atPort,transferred,movements:movementRows.length,stockCount:stockRows.length,stockActive:stockActive.length,stockRows};
   }
   el("portConfirmImport").addEventListener("click",async()=>{
     if(!importRows.length)return;
@@ -2947,7 +2952,11 @@ async function addContainerPortModule(parent) {
         if(existingDossier.atPort)details.push(existingDossier.atPort+" encore(s) au port");
         if(existingDossier.transferred)details.push(existingDossier.transferred+" transféré(s) vers IPSEN");
         if(existingDossier.movements)details.push(existingDossier.movements+" déjà enregistré(s) dans État des conteneurs au parc");
-        ocrMessage(`⚠️ DOSSIER DÉJÀ EN COURS / TRAITÉ : ${existingDossier.dossier}. ${existingDossier.total} conteneur(s) déjà connu(s)${details.length?" — "+details.join(", "):""}. Import bloqué pour éviter les doublons. Consultez le dossier existant dans le suivi.`);
+        if(existingDossier.stockActive)details.push("dossier déjà EN COURS dans État de stock extérieur");
+        else if(existingDossier.stockCount)details.push("dossier déjà présent dans État de stock extérieur");
+        const stockEscs=(existingDossier.stockRows||[]).map(r=>r.esc).filter(Boolean);
+        if(stockEscs.length)details.push("ESC : "+[...new Set(stockEscs)].join(", "));
+        ocrMessage(`⚠️ DOSSIER DÉJÀ ENREGISTRÉ : ${existingDossier.dossier}. ${existingDossier.total} conteneur(s) déjà connu(s)${details.length?" — "+details.join(" ; "):""}. Import refusé : ce dossier existe déjà dans le système. Ouvrez le dossier existant au lieu de le réimporter.`);
         return;
       }
       const parkNumbers=await getAlreadyInPark(importRows.map(r=>r.number));
