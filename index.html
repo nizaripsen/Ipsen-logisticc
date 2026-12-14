@@ -1494,7 +1494,7 @@ async function loadPortal(user, profile) {
             <label>Poids brut (kg) *<input id="depottageWeight" type="number" min="0" step="0.01" required placeholder="À compléter"></label>
             ${clientSelect}${colisField}${companyField}${titleField}
           </div>
-          <p style="font-size:12px;color:#64748b;margin:8px 0">Date d’entrée en stock : aujourd’hui (${todayTunisKey()}). Le dossier MADE, la compagnie, le destinataire et les autres données du manifeste seront liés automatiquement.</p>
+          <p style="font-size:12px;color:#64748b;margin:8px 0">Date d’entrée en stock : reprise automatiquement de la date d’arrivée au parc du premier conteneur du dossier. Le dossier MADE, la compagnie, le destinataire et les autres données du manifeste seront liés automatiquement.</p>
           <button id="finishDossierDepottage" type="button" class="btn-green">✓ Confirmer la fin et enregistrer l’escale en stock</button>`;
         }
       }else{
@@ -1568,7 +1568,11 @@ async function loadPortal(user, profile) {
           const existing=await sb.from("stock_records").select("id").eq("num_dossier",dossier).limit(1);
           if(existing.error)throw existing.error;
           if(existing.data?.length)throw new Error("Une escale est déjà enregistrée pour ce dossier. Vérifiez le stock avant de recommencer.");
-          const payload={client_id:clientId,esc,rub:null,date_entree:todayTunisKey(),colis,poids_brut:weight,statut:"En cours",date_sortie:null,num_dossier:dossier};
+          const parkEntryDates=rows.map(r=>r.park_entry_at).filter(Boolean).map(v=>new Date(v)).filter(d=>Number.isFinite(d.getTime()));
+          if(parkEntryDates.length!==rows.length)throw new Error("La date d’entrée au parc manque pour au moins un conteneur. Vérifiez les mouvements avant de créer l’escale.");
+          const firstParkEntryAt=new Date(Math.min(...parkEntryDates.map(d=>d.getTime())));
+          const parkEntryDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Tunis",year:"numeric",month:"2-digit",day:"2-digit"}).format(firstParkEntryAt);
+          const payload={client_id:clientId,esc,rub:null,date_entree:parkEntryDate,colis,poids_brut:weight,statut:"En cours",date_sortie:null,num_dossier:dossier};
           const portIds=rows.map(r=>r.id).filter(Boolean);
           const movementIds=rows.map(r=>r.container_movement_id).filter(Boolean);
           if(portIds.length){
