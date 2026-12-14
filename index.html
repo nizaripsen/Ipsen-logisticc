@@ -1308,7 +1308,12 @@ async function loadPortal(user, profile) {
       listBox.querySelectorAll("[data-open-depotage-dossier]").forEach(btn=>btn.addEventListener("click",()=>{
         const input=panel.querySelector("#dossierDepottageNumber");
         const searchBtn=panel.querySelector("#markDossierDepottage");
-        if(input){input.value=btn.dataset.openDepottageDossier;input.scrollIntoView({behavior:"smooth",block:"center"});if(searchBtn)searchBtn.click();}
+        if(input){
+          const dossierToOpen=btn.getAttribute("data-open-depotage-dossier")||"";
+          input.value=dossierToOpen;
+          input.scrollIntoView({behavior:"smooth",block:"center"});
+          if(dossierToOpen&&searchBtn)searchBtn.click();
+        }
       }));
     };
     const activateDepottageList=()=>renderActiveDepottages();
