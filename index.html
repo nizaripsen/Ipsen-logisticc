@@ -2294,6 +2294,20 @@ async function addContainerPortModule(parent) {
   section.innerHTML=`
     <h1>⚓ Conteneurs au port</h1>
     <p>Gestion indépendante du parc IPSEN. Le départ du port passe d’abord par « En transit vers IPSEN » ; l’entrée au parc est confirmée après saisie du camion et du contrôle des dégâts.</p>
+    <section id="containerFullHistoryPanel" style="background:#f0f7ff;border:1px solid #c9dced;border-radius:16px;padding:16px;margin:16px 0">
+      <div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+        <div><h3 style="margin:0 0 4px">📚 Historique complet du conteneur</h3><p style="margin:0;color:#52677d">Recherche par numéro de conteneur, dossier MADE ou numéro d’escale.</p></div>
+        <button id="fullHistoryOpen" type="button" class="btn-blue">Ouvrir l’historique complet</button>
+      </div>
+      <div id="fullHistorySearchArea" style="display:none;margin-top:14px">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end">
+          <div><label for="fullHistoryQuery">Numéro du conteneur / Dossier MADE / N° escale</label><input id="fullHistoryQuery" type="search" placeholder="Ex. AKKU2013934 ou ME26120001 ou ESC-2026-001"></div>
+          <button id="fullHistorySearch" type="button" class="btn-green">Rechercher</button>
+        </div>
+        <p id="fullHistoryMessage" role="status" aria-live="polite" style="margin:10px 0"></p>
+        <div id="fullHistoryResults"></div>
+      </div>
+    </section>
     <section id="transitContainersSection" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:18px;margin:16px 0">
       <h3 style="margin-top:0">🚛 Conteneurs en transit vers IPSEN <span id="transitSectionCount" style="display:inline-block;background:#dc2626;color:#fff;border-radius:20px;padding:3px 10px;font-size:14px">0</span></h3>
       <p>Ces conteneurs ont quitté la liste « Au port ». Saisissez le matricule du camion et confirmez les dégâts à l’entrée pour les faire apparaître dans « État des conteneurs au parc ».</p>
@@ -2350,10 +2364,6 @@ async function addContainerPortModule(parent) {
     </div>
     <p id="portExportMsg" role="status" aria-live="polite"></p>
     <div class="table-wrap"><table><thead><tr><th>N° Dossier MADE</th><th>Compagnie / Transporteur</th><th>Total cadres</th><th>Nombre de colis</th><th>Client / Destinataire</th><th>Date escale</th><th>Franchise restante</th><th>État du dossier</th><th>Conteneurs encore au port / Actions</th></tr></thead><tbody id="portActiveRows"></tbody></table></div>
-    <h3>Historique complet des conteneurs au port</h3>
-    <p>Les enregistrements transférés restent conservés ici. Le transfert ne supprime jamais l'historique du port.</p>
-    <div class="filters"><input id="portHistorySearch" placeholder="Rechercher numéro ou compagnie"><select id="portHistoryStatus"><option value="all">Tous les états</option><option value="at_port">Au port</option><option value="in_transit">En transit vers IPSEN</option><option value="transferred">Au parc IPSEN</option></select></div>
-    <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Préavis</th><th>Entrée port</th><th>Entrée IPSEN</th><th>Délai</th><th>Saisi par</th><th>Statut</th></tr></thead><tbody id="portHistoryRows"></tbody></table></div>
   `;
   const portStyle=document.createElement("style");
   portStyle.textContent=`
@@ -2416,6 +2426,128 @@ async function addContainerPortModule(parent) {
   section.appendChild(portStyle);
   parent.appendChild(section);
   const el=id=>section.querySelector("#"+id);
+  const fullHistoryOpen=el("fullHistoryOpen");
+  const fullHistorySearchArea=el("fullHistorySearchArea");
+  fullHistoryOpen.addEventListener("click",()=>{
+    const opened=fullHistorySearchArea.style.display!=="none";
+    fullHistorySearchArea.style.display=opened?"none":"block";
+    fullHistoryOpen.textContent=opened?"Ouvrir l’historique complet":"Fermer l’historique";
+    if(!opened)el("fullHistoryQuery").focus();
+  });
+  const historyNorm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/\s+/g,"").trim();
+  const historyDate=v=>{
+    if(!v)return "—";
+    const d=new Date(v);
+    return Number.isNaN(d.getTime())?String(v):d.toLocaleString("fr-FR",{timeZone:"Africa/Tunis"});
+  };
+  const historyEsc=v=>String(v??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  function historyEvent(target,title,when,detail=""){
+    target.push({title,when:when||null,detail:detail||""});
+  }
+  function historyCard(title,value){
+    return `<div style="padding:12px;border:1px solid #dce7f1;border-radius:10px;background:#fff;min-width:0"><div style="font-size:11px;font-weight:800;color:#64748b;text-transform:uppercase">${historyEsc(title)}</div><div style="font-weight:800;color:#173b5d;overflow-wrap:anywhere">${historyEsc(value||"—")}</div></div>`;
+  }
+  async function runFullContainerHistory(){
+    const query=el("fullHistoryQuery").value.trim();
+    const key=historyNorm(query);
+    const msg=el("fullHistoryMessage"),host=el("fullHistoryResults");
+    if(!key){msg.textContent="Saisissez un numéro de conteneur, dossier MADE ou escale.";return;}
+    msg.textContent="Recherche dans le suivi du port, le parc IPSEN, les bons de restitution et les stocks…";
+    host.replaceChildren();
+    try{
+      const [portRes,movRes,bonsRes,stockRes,insideRes,clientsRes,trackingRes]=await Promise.all([
+        sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,container_movement_id,created_at,dossier_number,port_origin,transport_title,consignee,pallets_count").limit(10000),
+        sb.from("container_movements").select("id,container_number,container_company,container_type,has_damage,exit_has_damage,truck_registration,exit_truck_registration,entry_at,exit_at,notes,status,handled_by,intervention_code,dossier_number,transport_title,created_by").limit(10000),
+        sb.from("container_return_bons").select("id,container_movement_id,container_number,received_at,image_path").order("received_at",{ascending:true}).limit(10000),
+        sb.from("stock_records").select("id,client_id,esc,rub,date_entree,colis,poids_brut,statut,date_sortie,num_dossier,emplacement,date_inventaire").limit(10000),
+        sb.from("interior_stock_records").select("id,client_id,esc,rub,date_entree,colis,poids_brut,statut,date_sortie,num_dossier,emplacement,date_inventaire").limit(10000),
+        sb.from("clients").select("id,name").limit(5000),
+        sb.from("container_tracking_searches").select("id,container_number,carrier,latest_status,latest_result,searched_at").limit(10000)
+      ]);
+      const failed=[portRes,movRes,bonsRes,stockRes,insideRes,clientsRes,trackingRes].find(x=>x.error);
+      if(failed)throw new Error(failed.error.message);
+      const ports=portRes.data||[],moves=movRes.data||[],bons=bonsRes.data||[],stocks=stockRes.data||[],inside=insideRes.data||[],clients=clientsRes.data||[],tracking=trackingRes.data||[];
+      const clientNames=Object.fromEntries(clients.map(c=>[c.id,c.name]));
+      const exact=(v)=>historyNorm(v)===key;
+      let portMatches=ports.filter(r=>exact(r.container_number)||exact(r.dossier_number));
+      let moveMatches=moves.filter(r=>exact(r.container_number)||exact(r.dossier_number));
+      let stockMatches=stocks.filter(r=>exact(r.esc)||exact(r.num_dossier));
+      let insideMatches=inside.filter(r=>exact(r.esc)||exact(r.num_dossier));
+      const dossierSet=new Set([
+        ...portMatches.map(r=>historyNorm(r.dossier_number)),
+        ...moveMatches.map(r=>historyNorm(r.dossier_number)),
+        ...stockMatches.map(r=>historyNorm(r.num_dossier)),
+        ...insideMatches.map(r=>historyNorm(r.num_dossier))
+      ].filter(Boolean));
+      const containerSet=new Set([
+        ...portMatches.map(r=>historyNorm(r.container_number)),
+        ...moveMatches.map(r=>historyNorm(r.container_number))
+      ].filter(Boolean));
+      if(dossierSet.size){
+        portMatches=[...new Map([...portMatches,...ports.filter(r=>dossierSet.has(historyNorm(r.dossier_number)))].map(r=>[r.id,r])).values()];
+        moveMatches=[...new Map([...moveMatches,...moves.filter(r=>dossierSet.has(historyNorm(r.dossier_number)))].map(r=>[r.id,r])).values()];
+        stockMatches=[...new Map([...stockMatches,...stocks.filter(r=>dossierSet.has(historyNorm(r.num_dossier)))].map(r=>[r.id,r])).values()];
+        insideMatches=[...new Map([...insideMatches,...inside.filter(r=>dossierSet.has(historyNorm(r.num_dossier)))].map(r=>[r.id,r])).values()];
+      }
+      if(containerSet.size){
+        portMatches=[...new Map([...portMatches,...ports.filter(r=>containerSet.has(historyNorm(r.container_number)))].map(r=>[r.id,r])).values()];
+        moveMatches=[...new Map([...moveMatches,...moves.filter(r=>containerSet.has(historyNorm(r.container_number)))].map(r=>[r.id,r])).values()];
+      }
+      const moveIds=new Set(moveMatches.map(m=>m.id));
+      const numberKeys=new Set([...portMatches,...moveMatches].map(r=>historyNorm(r.container_number)).filter(Boolean));
+      const relatedBons=bons.filter(b=>moveIds.has(b.container_movement_id)||numberKeys.has(historyNorm(b.container_number)));
+      const relatedTracking=tracking.filter(t=>numberKeys.has(historyNorm(t.container_number))||exact(t.container_number));
+      if(!portMatches.length&&!moveMatches.length&&!stockMatches.length&&!insideMatches.length&&!relatedTracking.length){
+        msg.textContent="Aucun résultat trouvé. Vérifiez le numéro saisi.";
+        return;
+      }
+      const allNumbers=[...new Set([...portMatches,...moveMatches].map(r=>r.container_number).filter(Boolean))];
+      const dossierNames=[...new Set([...portMatches,...moveMatches].map(r=>r.dossier_number).filter(Boolean))];
+      const escales=[...stockMatches.map(r=>({...r,stockType:"Extérieur"})),...insideMatches.map(r=>({...r,stockType:"Intérieur"}))];
+      const timeline=[];
+      portMatches.forEach(r=>{
+        historyEvent(timeline,"Préavis reçu",r.preavis_date,`Dossier ${r.dossier_number||"—"} · Compagnie ${r.container_company||"—"}`);
+        historyEvent(timeline,"Entrée au port",r.port_entry_date,`Port : ${r.port_origin||"—"} · Titre : ${r.transport_title||"—"}`);
+        if(r.transferred_at)historyEvent(timeline,"Transfert du port vers IPSEN",r.transferred_at,`Statut : ${r.stage||"—"}`);
+      });
+      moveMatches.forEach(m=>{
+        historyEvent(timeline,"Arrivée au parc IPSEN",m.entry_at,`Camion : ${m.truck_registration||"—"} · Dégâts : ${m.has_damage||"Non renseigné"} · Dossier : ${m.dossier_number||"—"}`);
+        if(m.exit_at)historyEvent(timeline,"Sortie du parc IPSEN",m.exit_at,`Camion sortie : ${m.exit_truck_registration||"—"} · Dégâts sortie : ${m.exit_has_damage||"—"}`);
+        if(m.notes)historyEvent(timeline,"Remarques",m.entry_at,m.notes);
+      });
+      relatedBons.forEach(b=>historyEvent(timeline,"Bon de restitution reçu",b.received_at,`N° conteneur : ${b.container_number||"—"} · Référence fichier : ${b.image_path||"—"}`));
+      relatedTracking.forEach(t=>historyEvent(timeline,"Recherche de tracking externe",t.searched_at,`Transporteur : ${t.carrier||"—"} · Statut : ${t.latest_status||"—"}`));
+      escales.forEach(r=>{
+        historyEvent(timeline,`Escale ${r.stockType} créée / entrée`,r.date_entree,`N° escale : ${r.esc} · Client : ${clientNames[r.client_id]||"—"} · Colis : ${r.colis??"—"} · RUB : ${r.rub||"—"}`);
+        if(r.date_sortie)historyEvent(timeline,`Escale ${r.stockType} sortie / livrée`,r.date_sortie,`N° escale : ${r.esc} · Statut : ${r.statut||"—"}`);
+        if(r.date_inventaire)historyEvent(timeline,"Inventaire confirmé",r.date_inventaire,`N° escale : ${r.esc}`);
+      });
+      timeline.sort((a,b)=>new Date(a.when||0)-new Date(b.when||0));
+      const uniqueMoves=[...new Map(moveMatches.map(m=>[m.id,m])).values()];
+      const containerLabel=allNumbers.join(", ")||query;
+      const dossierLabel=dossierNames.join(", ")||query;
+      const summary=`
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px;margin:12px 0">
+          ${historyCard("Conteneur(s)",containerLabel)}
+          ${historyCard("Dossier MADE",dossierLabel)}
+          ${historyCard("Compagnie",([...portMatches,...moveMatches].map(r=>r.container_company).find(Boolean)||"—"))}
+          ${historyCard("Nombre d’escales",String(escales.length))}
+          ${historyCard("Mouvements parc",String(uniqueMoves.length))}
+          ${historyCard("Bons restitution",String(relatedBons.length))}
+        </div>`;
+      const timelineHtml=timeline.length?`<h4 style="margin:18px 0 8px;color:#173b5d">Chronologie complète</h4><div style="border-left:3px solid #c8d9e9;margin-left:8px;padding-left:14px">${timeline.map(e=>`<div style="position:relative;padding:0 0 14px"><div style="font-weight:850;color:#17466f">${historyEsc(e.title)}</div><div style="font-size:13px;color:#0b7658;font-weight:750">${historyEsc(historyDate(e.when))}</div><div style="font-size:13px;color:#52677d;overflow-wrap:anywhere">${historyEsc(e.detail)}</div></div>`).join("")}</div>`:"<p>Aucun événement daté enregistré pour ce dossier.</p>";
+      const escaleHtml=escales.length?`<h4 style="margin:18px 0 8px;color:#173b5d">Escales liées au dossier</h4><div class="table-wrap"><table style="min-width:760px"><thead><tr><th>Type</th><th>N° escale</th><th>Client</th><th>Date entrée</th><th>Colis</th><th>Poids kg</th><th>Sortie</th><th>Statut</th></tr></thead><tbody>${escales.map(r=>`<tr><td>${historyEsc(r.stockType)}</td><td>${historyEsc(r.esc)}</td><td>${historyEsc(clientNames[r.client_id]||"—")}</td><td>${historyEsc(r.date_entree||"—")}</td><td>${historyEsc(r.colis??"—")}</td><td>${historyEsc(r.poids_brut??"—")}</td><td>${historyEsc(r.date_sortie||"—")}</td><td>${historyEsc(r.statut||"—")}</td></tr>`).join("")}</tbody></table></div>`:"<p>Aucune escale extérieure ou intérieure liée par numéro de dossier.</p>";
+      const moveHtml=uniqueMoves.length?`<h4 style="margin:18px 0 8px;color:#173b5d">Détails des mouvements IPSEN</h4><div class="table-wrap"><table style="min-width:760px"><thead><tr><th>Conteneur</th><th>Entrée parc</th><th>Sortie parc</th><th>Camion entrée</th><th>Camion sortie</th><th>Dégâts entrée</th><th>Dégâts sortie</th></tr></thead><tbody>${uniqueMoves.map(m=>`<tr><td>${historyEsc(m.container_number)}</td><td>${historyEsc(historyDate(m.entry_at))}</td><td>${historyEsc(historyDate(m.exit_at))}</td><td>${historyEsc(m.truck_registration||"—")}</td><td>${historyEsc(m.exit_truck_registration||"—")}</td><td>${historyEsc(m.has_damage||"—")}</td><td>${historyEsc(m.exit_has_damage||"—")}</td></tr>`).join("")}</tbody></table></div>`:"<p>Aucun mouvement IPSEN trouvé.</p>";
+      const bonsHtml=relatedBons.length?`<h4 style="margin:18px 0 8px;color:#173b5d">Bons de restitution</h4><div class="table-wrap"><table style="min-width:500px"><thead><tr><th>Conteneur</th><th>Date réception bon</th><th>Référence fichier</th></tr></thead><tbody>${relatedBons.map(b=>`<tr><td>${historyEsc(b.container_number||"—")}</td><td>${historyEsc(historyDate(b.received_at))}</td><td style="overflow-wrap:anywhere">${historyEsc(b.image_path||"—")}</td></tr>`).join("")}</tbody></table></div>`:"<p>Aucun bon de restitution enregistré pour les mouvements trouvés.</p>";
+      const trackingHtml=relatedTracking.length?`<h4 style="margin:18px 0 8px;color:#173b5d">Historique des recherches de tracking</h4><div class="table-wrap"><table style="min-width:600px"><thead><tr><th>Date recherche</th><th>Conteneur</th><th>Transporteur</th><th>Dernier statut</th><th>Résultat</th></tr></thead><tbody>${relatedTracking.map(t=>`<tr><td>${historyEsc(historyDate(t.searched_at))}</td><td>${historyEsc(t.container_number)}</td><td>${historyEsc(t.carrier||"—")}</td><td>${historyEsc(t.latest_status||"—")}</td><td style="white-space:pre-wrap;overflow-wrap:anywhere">${historyEsc(typeof t.latest_result==="string"?t.latest_result:JSON.stringify(t.latest_result??"—"))}</td></tr>`).join("")}</tbody></table></div>`:"<p>Aucune recherche externe enregistrée pour ce conteneur.</p>";
+      host.innerHTML=`<div style="background:#fff;border:1px solid #dce7f1;border-radius:12px;padding:14px;margin-top:12px"><h3 style="margin:0;color:#173b5d">Dossier / conteneur : ${historyEsc(query)}</h3>${summary}${timelineHtml}${moveHtml}${escaleHtml}${bonsHtml}${trackingHtml}</div>`;
+      msg.textContent=`Recherche terminée : ${allNumbers.length} conteneur(s), ${uniqueMoves.length} mouvement(s), ${escales.length} escale(s), ${relatedBons.length} bon(s), ${relatedTracking.length} recherche(s) de tracking.`;
+    }catch(err){
+      msg.textContent="Recherche impossible : "+(err.message||"Erreur de lecture Supabase.");
+    }
+  }
+  el("fullHistorySearch").addEventListener("click",runFullContainerHistory);
+  el("fullHistoryQuery").addEventListener("keydown",e=>{if(e.key==="Enter")runFullContainerHistory();});
   let records=[], companies=["MESSINA","CTN","MSC","AKKON","TUNISHIP"];
   const dateKey=val=>String(val||"").slice(0,10);
   const dayDiff=(a,b)=>{
@@ -2545,16 +2677,8 @@ async function addContainerPortModule(parent) {
         expandBtn.textContent=(sample.dossier_number||"Sans dossier")+(opened?"  ＋":"  −");
       });
     });
-    if(!active.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="Aucun dossier actuellement au port.";tr.appendChild(td);activeRows.appendChild(tr);}
-    const q=el("portHistorySearch").value.trim().toLowerCase(),status=el("portHistoryStatus").value;
-    const history=records.filter(r=>(status==="all"||r.stage===status)&&(!q||[r.container_number,r.container_company].some(v=>String(v||"").toLowerCase().includes(q))));
-    const hist=el("portHistoryRows");hist.replaceChildren();
-    history.forEach(r=>{
-      const tr=document.createElement("tr"),delay=r.transferred_at?dayDiff(r.preavis_date,dateKey(r.transferred_at)):null;
-      [r.container_number,r.container_company,r.container_type+" pieds",r.preavis_date,r.port_entry_date,r.transferred_at?new Date(r.transferred_at).toLocaleString("fr-FR",{timeZone:"Africa/Tunis"}):"—",delay===null?"—":delay+" jour(s)",r.created_by_email||"—",r.stage==="transferred"?"Au parc IPSEN":r.stage==="in_transit"?"En transit vers IPSEN":"Au port"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});
-      hist.appendChild(tr);
-    });
-    if(!history.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent="Aucun historique.";tr.appendChild(td);hist.appendChild(tr);}
+    if(!active.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent="Aucun dossier actuellement au port.";tr.appendChild(td);activeRows.appendChild(tr);}
+
   }
   async function deletePortRecord(r,button){
     if(r.stage!=="at_port"){
@@ -2679,7 +2803,7 @@ async function addContainerPortModule(parent) {
     }catch(err){el("portMsg").textContent="Enregistrement impossible : "+(err.message||"vérifiez SQL/RLS.");}
     finally{btn.disabled=false;}
   });
-  ["portDashFrom","portDashTo","portDashCompany","portHistorySearch","portHistoryStatus"].forEach(id=>el(id).addEventListener(id==="portHistorySearch"?"input":"change",render));
+  ["portDashFrom","portDashTo","portDashCompany"].forEach(id=>el(id).addEventListener("change",render));
   async function loadExcelJS(){
     if(window.ExcelJS)return window.ExcelJS;
     await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";script.onload=resolve;script.onerror=()=>reject(new Error("Impossible de charger le module Excel. Vérifiez votre connexion Internet."));document.head.appendChild(script);});
