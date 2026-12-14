@@ -2841,6 +2841,7 @@ async function addContainerPortModule(parent) {
     #containerPortManagementView #portMsg,#containerPortManagementView #portOcrMsg{font-size:14px;font-weight:700}
     @media(max-width:850px){#containerPortManagementView .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#containerPortManagementView .filters{grid-template-columns:1fr}}
     @media(max-width:480px){#containerPortManagementView .stats-grid{grid-template-columns:1fr 1fr;gap:8px}#containerPortManagementView .stat{padding:13px;min-height:90px}#containerPortManagementView .stat-value{font-size:25px}}
+    #containerPortManagementView #portActiveRows > tr.port-dossier-details[hidden]{display:none!important}
 
     /* MOBILE PORT DOSSIERS — placed inside dynamically injected portStyle so it wins over desktop rules */
     @media screen and (max-width:700px) {
@@ -3175,9 +3176,13 @@ async function addContainerPortModule(parent) {
       const franchise=franchiseInfo(sample.container_company,sample.port_entry_date);
       const tr=document.createElement("tr");
       const dossierCell=document.createElement("td");
+      // Afficher/masquer les conteneurs à la demande avec le bouton + / −.
       const expandBtn=document.createElement("button");
-      expandBtn.type="button";expandBtn.className="port-dossier-toggle";expandBtn.setAttribute("aria-expanded","false");
-      expandBtn.textContent=(sample.dossier_number||"Sans dossier")+"  ＋";
+      expandBtn.type="button";
+      expandBtn.className="port-dossier-toggle";
+      expandBtn.textContent=(sample.dossier_number||"Sans dossier")+" +";
+      expandBtn.setAttribute("aria-expanded","false");
+      expandBtn.title="Afficher ou masquer les conteneurs du dossier";
       dossierCell.appendChild(expandBtn);tr.appendChild(dossierCell);
       // Nbre de palettes est une valeur du manifeste (dossier), répétée sur chaque conteneur.
       // La lire une seule fois pour éviter de multiplier 89 par le nombre de conteneurs.
@@ -3195,7 +3200,14 @@ async function addContainerPortModule(parent) {
       summaryWrap.appendChild(summaryNumbers);summaryAction.appendChild(summaryWrap);tr.appendChild(summaryAction);
       activeRows.appendChild(tr);
 
-      const detailTr=document.createElement("tr");detailTr.className="port-dossier-details";detailTr.style.display="none";
+      const detailTr=document.createElement("tr");detailTr.className="port-dossier-details";detailTr.style.display="table-row";detailTr.hidden=true;
+      expandBtn.addEventListener("click",()=>{
+        const willOpen=detailTr.hidden;
+        detailTr.hidden=!willOpen;
+        expandBtn.setAttribute("aria-expanded",String(willOpen));
+        expandBtn.textContent=(sample.dossier_number||"Sans dossier")+(willOpen?" −":" +");
+        expandBtn.title=willOpen?"Masquer les conteneurs du dossier":"Afficher les conteneurs du dossier";
+      });
       const detailTd=document.createElement("td");detailTd.colSpan=9;
       const detailBox=document.createElement("div");detailBox.className="port-dossier-detail-box";
       const detailTitle=document.createElement("div");detailTitle.className="port-dossier-detail-title";detailTitle.textContent="Détail des conteneurs du dossier "+(sample.dossier_number||"Sans dossier");detailBox.appendChild(detailTitle);
@@ -3216,12 +3228,7 @@ async function addContainerPortModule(parent) {
         row.appendChild(actionTd);detailBody.appendChild(row);
       });
       detailTable.appendChild(detailBody);detailBox.appendChild(detailTable);detailTd.appendChild(detailBox);detailTr.appendChild(detailTd);activeRows.appendChild(detailTr);
-      expandBtn.addEventListener("click",()=>{
-        const opened=detailTr.style.display!=="none";
-        detailTr.style.display=opened?"none":"table-row";
-        expandBtn.setAttribute("aria-expanded",String(!opened));
-        expandBtn.textContent=(sample.dossier_number||"Sans dossier")+(opened?"  ＋":"  −");
-      });
+      // Les détails sont masqués par défaut et s'ouvrent uniquement avec le bouton +.
     });
     if(!active.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent="Aucun dossier actuellement au port.";tr.appendChild(td);activeRows.appendChild(tr);}
 
