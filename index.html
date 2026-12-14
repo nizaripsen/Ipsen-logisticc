@@ -1251,7 +1251,7 @@ async function loadPortal(user, profile) {
         console.warn("Impossible de calculer les dossiers en dépotage :",depotageRes.error.message);
       }
     }
-    stats.innerHTML=`<div class="stat stat-clickable" data-stock-filter="inside" role="button" tabindex="0"><div class="stat-label">Dans le parc</div><div class="stat-value">${inside.length}</div></div><div class="stat" style="background:#fff1df;border:1px solid #fed7aa"><div class="stat-label" style="color:#9a3412;font-weight:800">🚧 Dépotage en cours</div><div class="stat-value" style="color:#c05a08">${depotageCount}</div></div><div class="stat stat-clickable" data-stock-filter="todayIn" role="button" tabindex="0"><div class="stat-label">Entrées aujourd'hui</div><div class="stat-value">${todayIn.length}</div></div><div class="stat stat-clickable" data-stock-filter="todayOut" role="button" tabindex="0"><div class="stat-label">Sorties aujourd'hui</div><div class="stat-value">${todayOut.length}</div></div>`;
+    stats.innerHTML=`<div class="stat stat-clickable" data-stock-filter="inside" role="button" tabindex="0"><div class="stat-label">Dans le parc</div><div class="stat-value">${inside.length}</div></div><div class="stat stat-clickable" data-depotage-list="1" role="button" tabindex="0" aria-label="Afficher les dossiers en cours de dépotage" style="background:#fff1df;border:1px solid #fed7aa;cursor:pointer"><div class="stat-label" style="color:#9a3412;font-weight:800">🚧 Dépotage en cours</div><div class="stat-value" style="color:#c05a08">${depotageCount}</div><div style="font-size:11px;color:#9a3412;margin-top:4px">Cliquer pour afficher la liste</div></div><div class="stat stat-clickable" data-stock-filter="todayIn" role="button" tabindex="0"><div class="stat-label">Entrées aujourd'hui</div><div class="stat-value">${todayIn.length}</div></div><div class="stat stat-clickable" data-stock-filter="todayOut" role="button" tabindex="0"><div class="stat-label">Sorties aujourd'hui</div><div class="stat-value">${todayOut.length}</div></div>`;
     showTable(panel,records,clientNames,isAdmin,redraw,user,isStaff);
     const stockCards=stats.querySelectorAll("[data-stock-filter]");
     stockCards.forEach(card=>{
@@ -1267,6 +1267,53 @@ async function loadPortal(user, profile) {
       card.addEventListener("click",activate);
       card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate();}});
     });
+
+    // Click the "Dépotage en cours" KPI to list every active dossier and its containers.
+    const depotageCard=stats.querySelector("[data-depotage-list]");
+    const renderActiveDepottages=async()=>{
+      let listBox=panel.querySelector("#activeDepottagesList");
+      if(!listBox){
+        listBox=document.createElement("section");
+        listBox.id="activeDepottagesList";
+        listBox.style.cssText="margin:12px 0 18px;padding:16px;border:1px solid #fed7aa;border-radius:14px;background:#fffaf2;";
+        stats.insertAdjacentElement("afterend",listBox);
+      }
+      listBox.innerHTML='<div style="font-weight:800;color:#9a3412;margin-bottom:8px">🚧 Dossiers en cours de dépotage</div><p style="color:#64748b">Chargement…</p>';
+      listBox.scrollIntoView({behavior:"smooth",block:"nearest"});
+      const result=await sb.from("container_movements").select("id,dossier_number,container_number,container_company,entry_at,notes,exit_at").is("exit_at",null);
+      if(result.error){
+        listBox.innerHTML=`<p style="color:#b91c1c">Impossible de charger la liste : ${String(result.error.message).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}</p>`;
+        return;
+      }
+      const active=(result.data||[]).filter(m=>/\[\[IPSEN_DEPOTAGE_EN_COURS\|[^\]]+\]\]/.test(String(m.notes||"")));
+      const groups=new Map();
+      active.forEach(m=>{
+        const key=String(m.dossier_number||"Sans dossier").trim()||"Sans dossier";
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(m);
+      });
+      if(!groups.size){
+        listBox.innerHTML='<div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><strong style="color:#9a3412">🚧 Dossiers en cours de dépotage</strong><button type="button" id="closeDepottageList" class="btn-secondary">Fermer</button></div><p style="margin:12px 0 0;color:#64748b">Aucun dépotage en cours actuellement.</p>';
+      }else{
+        const escHtml=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+        listBox.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><strong style="color:#9a3412">🚧 Dossiers en cours de dépotage (${groups.size})</strong><button type="button" id="closeDepottageList" class="btn-secondary">Fermer</button></div>
+          <div style="display:grid;gap:10px;margin-top:12px">${[...groups.entries()].map(([dossier,items])=>{
+            const started=items.map(x=>(String(x.notes||"").match(/\[\[IPSEN_DEPOTAGE_EN_COURS\|([^\]]+)\]\]/)||[])[1]).filter(Boolean).sort()[0];
+            const containers=items.map(x=>x.container_number).filter(Boolean);
+            const company=items.find(x=>x.container_company)?.container_company||"—";
+            return `<article style="padding:12px;background:white;border:1px solid #fed7aa;border-radius:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong style="color:#173b5d">Dossier ${escHtml(dossier)}</strong><span style="color:#9a3412;font-weight:800">${items.length} conteneur(s)</span></div><div style="margin-top:6px;color:#475569">Compagnie : ${escHtml(company)}</div><div style="margin-top:6px;color:#475569">Conteneurs : ${containers.map(escHtml).join(" · ")||"—"}</div><div style="margin-top:6px;color:#64748b;font-size:12px">Début : ${started?new Date(started).toLocaleString("fr-FR",{timeZone:"Africa/Tunis"}):"—"}</div><button type="button" class="btn-amber" data-open-depotage-dossier="${escHtml(dossier)}" style="margin-top:10px">Ouvrir ce dossier</button></article>`;
+          }).join("")}</div>`;
+      }
+      listBox.querySelector("#closeDepottageList")?.addEventListener("click",()=>listBox.remove());
+      listBox.querySelectorAll("[data-open-depotage-dossier]").forEach(btn=>btn.addEventListener("click",()=>{
+        const input=panel.querySelector("#dossierDepottageNumber");
+        const searchBtn=panel.querySelector("#markDossierDepottage");
+        if(input){input.value=btn.dataset.openDepottageDossier;input.scrollIntoView({behavior:"smooth",block:"center"});if(searchBtn)searchBtn.click();}
+      }));
+    };
+    const activateDepottageList=()=>renderActiveDepottages();
+    depotageCard?.addEventListener("click",activateDepottageList);
+    depotageCard?.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activateDepottageList();}});
   };
   if(isAdmin){
     const dossierDepottageBtn=panel.querySelector("#markDossierDepottage");
