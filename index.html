@@ -3294,13 +3294,14 @@ async function addContainerPortModule(parent) {
         mobileCards.appendChild(card);
       }
     });
+    // Le tableau transitContainerRows n'existe plus dans le HTML actuel.
+    // La liste est rendue via transitMobileCards sur ordinateur et mobile.
     if(mobileCards && !inTransit.length){
       const empty=document.createElement("div");
       empty.className="transit-mobile-empty";
       empty.textContent="Aucun conteneur en transit actuellement.";
       mobileCards.appendChild(empty);
     }
-    if(!inTransit.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent="Aucun conteneur en transit actuellement.";tr.appendChild(td);transitRows.appendChild(tr);}
 
     const completed=records.filter(r=>(r.stage==="transferred"||r.stage==="depotage_in_progress")&&r.transferred_at);
     const ontime=completed.filter(r=>dayDiff(r.preavis_date,dateKey(r.transferred_at))<=3);
@@ -5324,7 +5325,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
 
 
 /* Affichage mobile autonome : le numéro du conteneur est le titre de chaque carte. */
-.transit-mobile-cards { display:none; }
+.transit-mobile-cards { display:flex; flex-direction:column; gap:12px; }
 @media (max-width:700px) {
   #transitContainersSection .table-wrap { display:none !important; }
   #transitContainersSection #transitMobileCards.transit-mobile-cards {
