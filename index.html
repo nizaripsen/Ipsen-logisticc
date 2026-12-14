@@ -2534,6 +2534,7 @@ async function addContainerPortModule(parent) {
       if(userError)throw userError;
       const {data:movement,error:insertError}=await sb.from("container_movements").insert({
         container_number:r.container_number,container_company:r.container_company,container_type:r.container_type,
+        dossier_number:r.dossier_number||null,transport_title:r.transport_title||null,
         has_damage:damage.trim().toLowerCase()==="oui"?"Oui":"Non",truck_registration:truck.trim().toUpperCase(),
         handled_by:"IPSEN",client_id:null,created_by:userData.user?.id
       }).select("id").single();
@@ -2999,7 +3000,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       </div>
       <button type="button" id="printPendingReturnBons" class="btn-green">🖨️ Imprimer les non validés par compagnie</button>
     </div>
-    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th>N° conteneur</th><th>Compagnie</th><th>Responsable</th><th>Date de sortie</th><th>Date du bon</th><th>Délai</th><th>État du bon</th><th>Action</th></tr></thead><tbody id="cBonRows"></tbody></table></div>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th>N° conteneur</th><th>Compagnie</th><th>Responsable</th><th>N° de titre de transport</th><th>Date de sortie</th><th>Date du bon</th><th>Délai</th><th>État du bon</th><th>Action</th></tr></thead><tbody id="cBonRows"></tbody></table></div>
     <p id="cBonMsg" role="status"></p>
     </div>`;
   parent.appendChild(section);
@@ -3244,11 +3245,24 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     if(!confirm(`Clôturer ${activeTransaliaIntervention.code} (${count} conteneur(s)) ? Générez le bon avant la clôture si nécessaire.`))return;
     activeTransaliaIntervention=null;localStorage.removeItem("ipsen_transalia_intervention");updateTransaliaInterventionUI();
   });
+  let returnBonTransportTitles = [];
   async function refreshReturnBons(){
     const {data,error}=await sb.from("container_return_bons").select("id,container_movement_id,container_number,received_at,image_path").order("received_at",{ascending:false});
     if(error){ if(el("cBonMsg")) el("cBonMsg").textContent="Pour activer les bons de restitution, exécutez le script SQL fourni avec ce fichier. Détail : "+error.message; return; }
     returnBons=data||[];
+    // Le numéro de titre est conservé dans le suivi portuaire et relié au mouvement lors du transfert.
+    const portTitles=await sb.from("container_port_tracking").select("container_number,container_movement_id,transport_title").limit(5000);
+    if(portTitles.error){
+      returnBonTransportTitles=[];
+      if(el("cBonMsg")) el("cBonMsg").textContent="Les bons sont chargés, mais les N° de titre de transport ne peuvent pas être lus : "+portTitles.error.message;
+    }else returnBonTransportTitles=portTitles.data||[];
     renderReturnBons();
+  }
+  function getReturnBonTransportTitle(m){
+    const linked=returnBonTransportTitles.find(x=>x.container_movement_id&&x.container_movement_id===m.id&&x.transport_title);
+    if(linked)return linked.transport_title;
+    const byNumber=returnBonTransportTitles.find(x=>String(x.container_number||"").trim().toUpperCase()===String(m.container_number||"").trim().toUpperCase()&&x.transport_title);
+    return byNumber?.transport_title||"—";
   }
   const normalizeCourierCompany=value=>String(value||"")
     .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
@@ -3280,14 +3294,14 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       const tr=document.createElement("tr");
       const bonDay=bon?returnBonDateKey(bon.received_at):"";
       const delay=bon?returnBonDelayDays(m.exit_at,bon.received_at):null;
-      const vals=[m.container_number,m.container_company||"—",courier,formatDate(m.exit_at),bon?formatDate(bon.received_at):"—",bon?`${delay} jour(s)`:"—",bon?"Validé":"En attente"];
-      vals.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v||"—";if(i===5&&bon){td.style.fontWeight="700";td.style.color=delay===0?"#138a62":"#b45309";}if(i===6)td.style.color=bon?"#138a62":"#b45309";tr.appendChild(td);});
+      const vals=[m.container_number,m.container_company||"—",courier,getReturnBonTransportTitle(m),formatDate(m.exit_at),bon?formatDate(bon.received_at):"—",bon?`${delay} jour(s)`:"—",bon?"Validé":"En attente"];
+      vals.forEach((v,i)=>{const td=document.createElement("td");td.textContent=v||"—";if(i===6&&bon){td.style.fontWeight="700";td.style.color=delay===0?"#138a62":"#b45309";}if(i===7)td.style.color=bon?"#138a62":"#b45309";tr.appendChild(td);});
       const action=document.createElement("td");
       if(!readOnly&&!bon){const btn=document.createElement("button");btn.type="button";btn.textContent="Valider";btn.style.cssText="background:#138a62;color:white;border:0;border-radius:6px;padding:7px 10px;cursor:pointer";btn.addEventListener("click",()=>validateReturnBon(m,btn));action.appendChild(btn);}else action.textContent=bon?"Validé":"Consultation seule";
       tr.appendChild(action);tbody.appendChild(tr);
     }
     if(!visible.length){
-      const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=8;
+      const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=9;
       td.textContent=!exited.length?"Aucune sortie enregistrée.":courierFilter!=="all"?"Aucun conteneur non validé affecté à ce nom.":"Aucun bon ne correspond à ce filtre.";
       tr.appendChild(td);tbody.appendChild(tr);
     }
@@ -3423,7 +3437,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     finally{button.disabled=false;button.textContent="Valider";}
   }
   async function refresh() {
-    const {data,error}=await sb.from("container_movements").select("id,container_number,container_company,container_type,has_damage,exit_has_damage,truck_registration,exit_truck_registration,entry_at,exit_at,notes,status,handled_by,intervention_code,dossier_number").order("entry_at",{ascending:false}).limit(500);
+    const {data,error}=await sb.from("container_movements").select("id,container_number,container_company,container_type,has_damage,exit_has_damage,truck_registration,exit_truck_registration,entry_at,exit_at,notes,status,handled_by,intervention_code,dossier_number,transport_title").order("entry_at",{ascending:false}).limit(500);
     if(error){el("cMsg").textContent="Tableau conteneurs indisponible. Exécutez le script SQL fourni et vérifiez les droits RLS."; return;}
     movements=data||[];
     updateDossierSuggestions();
@@ -3489,7 +3503,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       if(dateTo && (!eventDate || eventDate>dateTo))return false;
       if(!q) return true;
       const values=[
-        x.container_number, x.dossier_number, x.container_company, x.container_type ? `${x.container_type} pieds` : "",
+        x.container_number, x.dossier_number, x.transport_title, x.container_company, x.container_type ? `${x.container_type} pieds` : "",
         x.has_damage, x.exit_has_damage, x.truck_registration, x.exit_truck_registration,
         formatDate(x.entry_at), formatDate(x.exit_at), duration(x.entry_at,x.exit_at),
         x.exit_at ? "Sorti" : "Dans le parc", x.status, x.notes,
@@ -3512,6 +3526,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       selectCell.appendChild(selectBox); tr.appendChild(selectCell);
       const vals=[
         ["N° conteneur",x.container_number], ["N° dossier",x.dossier_number||"—"],
+        ["N° titre de transport",x.transport_title||"—"],
         ["Compagnie",x.container_company||"—"], ["Type",x.container_type?`${x.container_type} pieds`:"—"],
         ["Dégâts entrée",x.has_damage??"—"], ["Dégâts sortie",x.exit_has_damage??(x.exit_at?"Non renseigné":"—")],
         ["Matricule entrée",x.truck_registration||"—"], ["Matricule sortie",x.exit_truck_registration|| (x.exit_at?"Non renseigné":"—")],
@@ -3684,10 +3699,12 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       const active=movements.find(x=>x.container_number===number&&!x.exit_at);
       if(action==="entry"){
         if(active){el("cMsg").textContent="Ce conteneur est déjà enregistré dans le parc. Utilisez la sortie si nécessaire.";return;}
-        const {data:insertedMovement,error}=await sb.from("container_movements").insert({container_number:number,container_company:el("cCompany").value.trim(),container_type:el("cType").value,has_damage:el("cDamage").value,truck_registration:el("cTruck").value.trim(),handled_by:handledBy,intervention_code:handledBy==="TRANSALIA"?activeTransaliaIntervention.code:null,client_id:null,created_by:(await sb.auth.getUser()).data.user?.id}).select("id").single();
+        // Lire les références portuaires avant l'entrée afin de conserver dossier et titre de transport dans l'historique du parc.
+        const {data:portRecord,error:portFindError}=await sb.from("container_port_tracking").select("id,stage,dossier_number,transport_title").eq("container_number",number).eq("stage","at_port").maybeSingle();
+        if(portFindError)throw new Error("Impossible de lire le suivi portuaire : "+portFindError.message);
+        const {data:insertedMovement,error}=await sb.from("container_movements").insert({container_number:number,container_company:el("cCompany").value.trim(),container_type:el("cType").value,dossier_number:portRecord?.dossier_number||null,transport_title:portRecord?.transport_title||null,has_damage:el("cDamage").value,truck_registration:el("cTruck").value.trim(),handled_by:handledBy,intervention_code:handledBy==="TRANSALIA"?activeTransaliaIntervention.code:null,client_id:null,created_by:(await sb.auth.getUser()).data.user?.id}).select("id").single();
         if(error)throw error;
         // Si le conteneur était suivi au port, son entrée au parc clôture automatiquement l'étape "Au port".
-        const {data:portRecord,error:portFindError}=await sb.from("container_port_tracking").select("id,stage").eq("container_number",number).eq("stage","at_port").maybeSingle();
         if(portFindError){
           await sb.from("container_movements").delete().eq("id",insertedMovement.id);
           throw new Error("Entrée parc non finalisée : impossible de vérifier le suivi au port. "+portFindError.message);
