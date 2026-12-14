@@ -447,6 +447,128 @@ footer{padding:10px!important}
 #containerPortManagementView #portActiveRows .port-dossier-toggle{font-size:15px!important;white-space:nowrap!important}
 #containerPortManagementView #portActiveRows .port-container-numbers{overflow-wrap:anywhere!important;word-break:normal!important}
 
+
+/* IPSEN — correctif responsive mobile uniquement.
+   Aucun changement JavaScript, Supabase ou fonctionnement métier. */
+@media screen and (max-width: 760px) {
+  html, body {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+  }
+  body {
+    display: block !important;
+    margin: 0 !important;
+  }
+  header.hero-header,
+  header.hero-header .hero-banner,
+  main,
+  footer {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+  main {
+    display: block !important;
+    padding: 0 10px 18px !important;
+  }
+  main > *,
+  main > section,
+  main > section.card,
+  main .card,
+  main .toolbar,
+  main .stats-grid,
+  main #stockManagementView,
+  main #containerManagementView,
+  main #containerPortManagementView,
+  main #interiorStockManagementView,
+  main #dossierDepottageBox {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  main .card {
+    padding: 14px 11px !important;
+    border-radius: 14px !important;
+  }
+  main .toolbar,
+  main .filters,
+  main .form-grid,
+  main .form-actions {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  main .toolbar > *,
+  main .filters > *,
+  main .form-grid > *,
+  main .form-actions > * {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  main input,
+  main select,
+  main textarea {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  #adminSectionsNav,
+  .ipsen-category-bar {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .ipsen-category-group {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  /* Les tableaux larges restent consultables par glissement horizontal,
+     sans rétrécir toute la page ni déborder sur le reste du site. */
+  main .table-wrap {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  main .table-wrap table {
+    max-width: 100% !important;
+  }
+  #containerPortManagementView .table-wrap table:has(tbody#portActiveRows) {
+    min-width: 1050px !important;
+    width: 1050px !important;
+  }
+  #containerManagementView .container-movements-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  #dossierDepottageBox > div,
+  #dossierDepottageDetails,
+  #activeDepottagesList {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+  }
+  img, video, canvas, iframe {
+    max-width: 100% !important;
+  }
+}
+
 </style>
   <style id="ipsen-container-responsive-dossier">
   /* Vue en fiches : évite les 14 colonnes serrées et les chevauchements */
@@ -4410,7 +4532,198 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     const rows=lastFilteredMovements.map(x=>`<tr><td>${esc(x.container_number)}</td><td>${esc(x.container_company)}</td><td>${esc(x.container_type?x.container_type+" pieds":"—")}</td><td>${esc(formatDate(x.entry_at))}</td><td>${esc(formatDate(x.exit_at))}</td><td>${esc(duration(x.entry_at,x.exit_at))}</td><td>${esc(x.exit_at?"Sorti":"Dans le parc")}</td></tr>`).join("");
     const w=window.open("","_blank","width=1100,height=750");
     if(!w){alert("Autorisez les fenêtres pop-up pour imprimer.");return;}
-    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Liste des conteneurs - IPSEN</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#263746}h1{color:#17466b}p{color:#526579}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ccd6df;padding:8px;text-align:left}th{background:#edf3f8}@media print{button{display:none}}</style></head><body><h1>IPSEN LOGISTICS — Liste des conteneurs</h1><p>Édité le ${new Date().toLocaleString("fr-FR")} — ${lastFilteredMovements.length} résultat(s)</p><table><thead><tr><th>N° conteneur</th><th>Compagnie</th><th>Type</th><th>Entrée</th><th>Sortie</th><th>Durée</th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table><script>window.onload=()=>window.print()<\/script></body></html>`);
+    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Liste des conteneurs - IPSEN</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#263746}h1{color:#17466b}p{color:#526579}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #ccd6df;padding:8px;text-align:left}th{background:#edf3f8}@media print{button{display:none}}</style>
+<style id="ipsen-mobile-cards-port-dossiers">
+
+/* Mobile cards — même présentation que les fiches « Conteneurs au parc » */
+@media screen and (max-width: 700px) {
+  #containerPortManagementView .table-wrap:has(#portActiveRows) {
+    overflow: visible !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  #containerPortManagementView table:has(> tbody#portActiveRows) {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    border: 0 !important;
+    table-layout: auto !important;
+  }
+  #containerPortManagementView table:has(> tbody#portActiveRows) thead {
+    display: none !important;
+  }
+  #containerPortManagementView #portActiveRows {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+    width: 100% !important;
+  }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0 10px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 12px !important;
+    box-sizing: border-box !important;
+    border: 1px solid #d6e0eb !important;
+    border-radius: 13px !important;
+    background: #fff !important;
+    box-shadow: 0 2px 7px #0f172a10 !important;
+  }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    gap: 5px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    padding: 9px 5px !important;
+    border: 0 !important;
+    border-bottom: 1px solid #edf1f5 !important;
+    box-sizing: border-box !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+  }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td::before {
+    display: block !important;
+    flex: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    color: #64748b !important;
+    font-size: 10px !important;
+    font-weight: 800 !important;
+    line-height: 1.25 !important;
+    text-transform: uppercase !important;
+    letter-spacing: .25px !important;
+  }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(1) {
+    grid-column: 1 / -1 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    border-bottom: 1px solid #e5eaf0 !important;
+    padding: 4px 5px 10px !important;
+  }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(1)::before {
+    content: "DOSSIER MADE" !important;
+    width: auto !important;
+    margin-right: 8px !important;
+  }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(2)::before { content: "COMPAGNIE / TRANSPORTEUR" !important; }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(3)::before { content: "TOTAL CONTENEURS" !important; }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(4)::before { content: "NOMBRE DE COLIS" !important; }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(5)::before { content: "CLIENT / DESTINATAIRE" !important; }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(6)::before { content: "DATE ESCALE" !important; }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(7)::before { content: "FRANCHISE RESTANTE" !important; }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(8)::before { content: "ÉTAT DU DOSSIER" !important; }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(9) {
+    grid-column: 1 / -1 !important;
+    border-bottom: 0 !important;
+  }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(9)::before { content: "CONTENEURS / ACTIONS" !important; }
+  #containerPortManagementView #portActiveRows .port-dossier-toggle {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    font-size: 15px !important;
+    font-weight: 900 !important;
+    color: #123b63 !important;
+  }
+  #containerPortManagementView #portActiveRows .port-container-summary {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  #containerPortManagementView #portActiveRows .port-container-numbers {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+  #containerPortManagementView #portActiveRows > tr.port-dossier-details {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: -5px 0 8px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  #containerPortManagementView #portActiveRows > tr.port-dossier-details > td {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  #containerPortManagementView .port-dossier-detail-box {
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    padding: 12px !important;
+    border: 1px solid #dbe5ef !important;
+    border-radius: 12px !important;
+    background: #f8fbff !important;
+  }
+  #containerPortManagementView .port-dossier-detail-table {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    border: 0 !important;
+  }
+  #containerPortManagementView .port-dossier-detail-table thead { display: none !important; }
+  #containerPortManagementView .port-dossier-detail-table tbody {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 9px !important;
+  }
+  #containerPortManagementView .port-dossier-detail-table tbody tr {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 9px !important;
+    border: 1px solid #e1e8f0 !important;
+    border-radius: 10px !important;
+    background: white !important;
+  }
+  #containerPortManagementView .port-dossier-detail-table tbody td {
+    display: flex !important;
+    flex-direction: column !important;
+    min-width: 0 !important;
+    padding: 7px 4px !important;
+    border: 0 !important;
+    border-bottom: 1px solid #edf1f5 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    font-size: 12px !important;
+  }
+  #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(1)::before { content: "CONTENEUR"; }
+  #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(2)::before { content: "COMPAGNIE"; }
+  #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(3)::before { content: "TYPE"; }
+  #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(4)::before { content: "FRANCHISE RESTANTE"; }
+  #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(5)::before { content: "TITRE DE TRANSPORT"; }
+  #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(6) {
+    grid-column: 1 / -1 !important;
+    border-bottom: 0 !important;
+  }
+  #containerPortManagementView .port-dossier-detail-table tbody td::before {
+    display: block !important;
+    color: #64748b !important;
+    font-size: 10px !important;
+    font-weight: 800 !important;
+    margin-bottom: 4px !important;
+  }
+}
+
+</style>
+</head><body><h1>IPSEN LOGISTICS — Liste des conteneurs</h1><p>Édité le ${new Date().toLocaleString("fr-FR")} — ${lastFilteredMovements.length} résultat(s)</p><table><thead><tr><th>N° conteneur</th><th>Compagnie</th><th>Type</th><th>Entrée</th><th>Sortie</th><th>Durée</th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table><script>window.onload=()=>window.print()<\/script></body></html>`);
     w.document.close();
   });
   if (!readOnly) {
