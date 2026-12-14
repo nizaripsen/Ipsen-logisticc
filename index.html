@@ -2731,6 +2731,7 @@ async function addContainerPortModule(parent) {
       <h3 style="margin-top:0">🚛 Conteneurs en transit vers IPSEN <span id="transitSectionCount" style="display:inline-block;background:#dc2626;color:#fff;border-radius:20px;padding:3px 10px;font-size:14px">0</span></h3>
       <p>Ces conteneurs ont quitté la liste « Au port ». Saisissez le matricule du camion et confirmez les dégâts à l’entrée pour les faire apparaître dans « État des conteneurs au parc ».</p>
       <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Dossier MADE</th><th>Action</th></tr></thead><tbody id="transitContainerRows"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>
+      <div id="transitMobileCards" class="transit-mobile-cards" aria-live="polite"></div>
       <p id="transitMsg" role="status" aria-live="polite"></p>
     </section>
     <div class="stats-grid">
@@ -3216,6 +3217,8 @@ async function addContainerPortModule(parent) {
     if(transitBadge){transitBadge.textContent=String(inTransit.length);transitBadge.style.display=inTransit.length?"inline-block":"none";}
     el("transitSectionCount").textContent=String(inTransit.length);
     const transitRows=el("transitContainerRows");transitRows.replaceChildren();
+    const mobileCards=el("transitMobileCards");
+    if(mobileCards) mobileCards.replaceChildren();
     inTransit.forEach(r=>{
       const tr=document.createElement("tr");
       tr.className="transit-container-row";
@@ -3247,7 +3250,45 @@ async function addContainerPortModule(parent) {
       const backBtn=document.createElement("button");backBtn.type="button";backBtn.className="btn-light";backBtn.textContent="Retour au port";backBtn.addEventListener("click",()=>returnToPort(r,backBtn));action.appendChild(backBtn);
       tr.appendChild(action);
       transitRows.appendChild(tr);
+
+      // Carte mobile indépendante du tableau desktop pour éviter tout débordement horizontal.
+      if(mobileCards){
+        const card=document.createElement("article");
+        card.className="transit-mobile-card";
+        const heading=document.createElement("div");
+        heading.className="transit-mobile-card-heading";
+        heading.textContent=r.container_number||"Conteneur sans numéro";
+        card.appendChild(heading);
+        const details=document.createElement("div");
+        details.className="transit-mobile-card-details";
+        [["Compagnie",r.container_company||"—"],["Type",(r.container_type||"—")+" pieds"],["Dossier MADE",r.dossier_number||"—"]].forEach(([label,value])=>{
+          const line=document.createElement("div");
+          line.className="transit-mobile-card-line";
+          const name=document.createElement("span");name.className="transit-mobile-card-label";name.textContent=label;
+          const val=document.createElement("strong");val.className="transit-mobile-card-value";val.textContent=String(value);
+          line.append(name,val);details.appendChild(line);
+        });
+        card.appendChild(details);
+        const actions=document.createElement("div");
+        actions.className="transit-mobile-card-actions";
+        const confirmMobile=document.createElement("button");
+        confirmMobile.type="button";confirmMobile.className="btn-green";
+        confirmMobile.textContent="Confirmer l’entrée au parc";
+        confirmMobile.addEventListener("click",()=>confirmParkEntry(r,confirmMobile));
+        const backMobile=document.createElement("button");
+        backMobile.type="button";backMobile.className="btn-light";
+        backMobile.textContent="Retour au port";
+        backMobile.addEventListener("click",()=>returnToPort(r,backMobile));
+        actions.append(confirmMobile,backMobile);card.appendChild(actions);
+        mobileCards.appendChild(card);
+      }
     });
+    if(mobileCards && !inTransit.length){
+      const empty=document.createElement("div");
+      empty.className="transit-mobile-empty";
+      empty.textContent="Aucun conteneur en transit actuellement.";
+      mobileCards.appendChild(empty);
+    }
     if(!inTransit.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent="Aucun conteneur en transit actuellement.";tr.appendChild(td);transitRows.appendChild(tr);}
 
     const completed=records.filter(r=>(r.stage==="transferred"||r.stage==="depotage_in_progress")&&r.transferred_at);
@@ -5258,6 +5299,106 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     width:100% !important;
     white-space:normal !important;
     text-align:left !important;
+  }
+}
+
+
+/* Affichage mobile autonome : le numéro du conteneur est le titre de chaque carte. */
+.transit-mobile-cards { display:none; }
+@media (max-width:700px) {
+  #transitContainersSection .table-wrap { display:none !important; }
+  #transitContainersSection #transitMobileCards.transit-mobile-cards {
+    display:flex !important;
+    flex-direction:column !important;
+    gap:12px !important;
+    width:100% !important;
+    max-width:100% !important;
+    box-sizing:border-box !important;
+    overflow:visible !important;
+  }
+  #transitContainersSection .transit-mobile-card {
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+    box-sizing:border-box !important;
+    padding:15px !important;
+    margin:0 !important;
+    background:#fff !important;
+    border:1px solid #d7e6f5 !important;
+    border-radius:15px !important;
+    box-shadow:0 3px 12px rgba(18,59,91,.09) !important;
+    overflow:hidden !important;
+  }
+  #transitContainersSection .transit-mobile-card-heading {
+    display:block !important;
+    width:100% !important;
+    margin:0 0 10px !important;
+    padding:0 0 11px !important;
+    border-bottom:2px solid #e6eef6 !important;
+    color:#123e68 !important;
+    font-size:18px !important;
+    font-weight:800 !important;
+    line-height:1.35 !important;
+    text-align:left !important;
+    overflow-wrap:anywhere !important;
+  }
+  #transitContainersSection .transit-mobile-card-details {
+    display:flex !important;
+    flex-direction:column !important;
+    gap:0 !important;
+    width:100% !important;
+  }
+  #transitContainersSection .transit-mobile-card-line {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:flex-start !important;
+    gap:3px !important;
+    width:100% !important;
+    box-sizing:border-box !important;
+    padding:8px 0 !important;
+    border-bottom:1px solid #edf2f7 !important;
+    text-align:left !important;
+  }
+  #transitContainersSection .transit-mobile-card-label {
+    display:block !important;
+    color:#64748b !important;
+    font-size:11px !important;
+    font-weight:800 !important;
+    line-height:1.3 !important;
+  }
+  #transitContainersSection .transit-mobile-card-value {
+    display:block !important;
+    color:#1e405f !important;
+    font-size:15px !important;
+    font-weight:700 !important;
+    line-height:1.4 !important;
+    overflow-wrap:anywhere !important;
+  }
+  #transitContainersSection .transit-mobile-card-actions {
+    display:flex !important;
+    flex-direction:column !important;
+    gap:8px !important;
+    width:100% !important;
+    margin-top:13px !important;
+  }
+  #transitContainersSection .transit-mobile-card-actions button {
+    display:block !important;
+    width:100% !important;
+    max-width:100% !important;
+    min-height:44px !important;
+    box-sizing:border-box !important;
+    margin:0 !important;
+    white-space:normal !important;
+    font-size:13px !important;
+  }
+  #transitContainersSection .transit-mobile-empty {
+    width:100% !important;
+    box-sizing:border-box !important;
+    padding:14px !important;
+    background:#fff !important;
+    border-radius:12px !important;
+    color:#52677b !important;
   }
 }
 </head><body><h1>IPSEN LOGISTICS — Liste des conteneurs</h1><p>Édité le ${new Date().toLocaleString("fr-FR")} — ${lastFilteredMovements.length} résultat(s)</p><table><thead><tr><th>N° conteneur</th><th>Compagnie</th><th>Type</th><th>Entrée</th><th>Sortie</th><th>Durée</th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table><script>window.onload=()=>window.print()<\/script></body></html>`);
