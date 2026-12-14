@@ -420,6 +420,33 @@ footer{padding:10px!important}
   }
 }
 
+
+/* Tableau dossiers au port : colonnes séparées, compagnie et dossier sans chevauchement */
+#containerPortManagementView .table-wrap table:has(tbody#portActiveRows){
+  min-width:1320px!important;
+  table-layout:fixed!important;
+}
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(1),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(1){width:185px!important;min-width:185px!important}
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(2),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(2){width:155px!important;min-width:155px!important;white-space:normal!important;overflow-wrap:anywhere!important}
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(3),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(3){width:105px!important;text-align:center}
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(4),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(4){width:115px!important;text-align:center}
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(5),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(5){width:200px!important;white-space:normal!important;overflow-wrap:anywhere!important}
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(6),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(6){width:125px!important}
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(7),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(7){width:155px!important}
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(8),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(8){width:120px!important}
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(9),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(9){width:260px!important;white-space:normal!important}
+#containerPortManagementView #portActiveRows .port-dossier-toggle{font-size:15px!important;white-space:nowrap!important}
+#containerPortManagementView #portActiveRows .port-container-numbers{overflow-wrap:anywhere!important;word-break:normal!important}
+
 </style>
   <style id="ipsen-container-responsive-dossier">
   /* Vue en fiches : évite les 14 colonnes serrées et les chevauchements */
@@ -2474,7 +2501,10 @@ async function addContainerPortModule(parent) {
       expandBtn.type="button";expandBtn.className="port-dossier-toggle";expandBtn.setAttribute("aria-expanded","false");
       expandBtn.textContent=(sample.dossier_number||"Sans dossier")+"  ＋";
       dossierCell.appendChild(expandBtn);tr.appendChild(dossierCell);
-      const totalColis=allForDossier.reduce((sum,r)=>sum+(Number(r.pallets_count)||0),0);
+      // Nbre de palettes est une valeur du manifeste (dossier), répétée sur chaque conteneur.
+      // La lire une seule fois pour éviter de multiplier 89 par le nombre de conteneurs.
+      const manifestPalletsRecord=allForDossier.find(r=>r.pallets_count!==null&&r.pallets_count!==undefined&&String(r.pallets_count).trim()!=="");
+      const totalColis=manifestPalletsRecord?Number(manifestPalletsRecord.pallets_count)||0:0;
       [sample.container_company||"—",total,totalColis,sample.consignee||"—",sample.port_entry_date||"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});
       const franchiseTd=document.createElement("td");franchiseTd.className="port-franchise";franchiseTd.textContent=franchise.label;
       franchiseTd.style.color=franchise.remaining===null?"#64748b":franchise.remaining<0?"#b42318":franchise.remaining===0?"#b7791f":"#087b61";tr.appendChild(franchiseTd);
