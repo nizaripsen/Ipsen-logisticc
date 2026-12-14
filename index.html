@@ -3417,6 +3417,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     <p>Mode rapide : saisissez le numéro, puis confirmez directement l’entrée ou la sortie. Aucun client requis.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0">
       <div data-container-filter="inside" role="button" tabindex="0" style="background:#edf7f3;padding:14px;border-radius:10px;cursor:pointer"><small>Dans le parc</small><h2 id="cInside">—</h2></div>
+      <div data-container-filter="depotage" role="button" tabindex="0" style="background:#fff1df;border:1px solid #fed7aa;padding:14px;border-radius:10px;cursor:pointer"><small style="color:#9a3412;font-weight:800">🚧 Dossiers en cours de dépotage</small><h2 id="cDepottage" style="color:#c05a08">—</h2></div>
       <div data-container-filter="todayIn" role="button" tabindex="0" style="background:#eef4fb;padding:14px;border-radius:10px;cursor:pointer"><small>Entrées aujourd'hui</small><h2 id="cTodayIn">—</h2></div>
       <div data-container-filter="todayOut" role="button" tabindex="0" style="background:#fff5e8;padding:14px;border-radius:10px;cursor:pointer"><small>Sorties aujourd'hui</small><h2 id="cTodayOut">—</h2></div>
     </div>
@@ -3952,6 +3953,10 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     await refreshReturnBons();
     const today=new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Tunis", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
     el("cInside").textContent=movements.filter(x=>!x.exit_at).length;
+    const activeDepottage=movements.filter(x=>!x.exit_at&&getParkDepottageStartedAt(x.notes));
+    const activeDepottageDossiers=new Set(activeDepottage.map(x=>String(x.dossier_number||"").trim()).filter(Boolean));
+    const activeDepottageCount=activeDepottageDossiers.size+activeDepottage.filter(x=>!String(x.dossier_number||"").trim()).length;
+    el("cDepottage").textContent=activeDepottageCount;
     el("cTodayIn").textContent=movements.filter(x=>x.entry_at&&new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Tunis", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date(x.entry_at))===today).length;
     el("cTodayOut").textContent=movements.filter(x=>x.exit_at&&new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Tunis", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date(x.exit_at))===today).length;
     renderRows();
@@ -4004,7 +4009,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     const dateTo=el("cDateTo")?.value||"";
     const statusFilter=el("cStatusFilter")?.value||"all";
     const filtered=movements.filter(x=>{
-      const matchesQuick=!containerQuickFilter||(containerQuickFilter==="inside"?!x.exit_at:containerQuickFilter==="todayIn"?tunisDateKey(x.entry_at)===today:containerQuickFilter==="todayOut"?tunisDateKey(x.exit_at)===today:false);
+      const matchesQuick=!containerQuickFilter||(containerQuickFilter==="inside"?!x.exit_at:containerQuickFilter==="depotage"?!x.exit_at&&!!getParkDepottageStartedAt(x.notes):containerQuickFilter==="todayIn"?tunisDateKey(x.entry_at)===today:containerQuickFilter==="todayOut"?tunisDateKey(x.exit_at)===today:false);
       if(!matchesQuick)return false;
       if(dossierLookupFilter && !normalizeSearch(x.dossier_number).includes(dossierLookupFilter))return false;
       if(statusFilter==="entry" && !x.entry_at)return false;
