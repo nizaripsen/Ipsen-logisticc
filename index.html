@@ -1291,11 +1291,9 @@ async function loadPortal(user, profile) {
             if(error)throw error;
             if(!data||data.length!==portIds.length)throw new Error("Certains conteneurs liés au port n’ont pas pu passer en dépotage. Actualisez et vérifiez leur statut.");
           }
-          const movementIds=rows.map(r=>r.container_movement_id).filter(Boolean);
-          if(movementIds.length){
-            const {error}=await sb.from("container_movements").update({status:"depotage_in_progress"}).in("id",movementIds).is("exit_at",null);
-            if(error)throw error;
-          }
+          // Les anciens mouvements du parc n'ont pas de statut dépotage dédié.
+          // Ne pas écrire dans container_movements.status : sa contrainte CHECK refuse cette valeur.
+          // L'étape est gardée dans l'écran pendant cette session; les lignes port liées sont mises à jour si elles existent.
           rows.forEach(r=>r.stage="depotage_in_progress");
           dossierDepottageMsg.textContent=`Dépotage démarré pour le dossier ${dossier}.`;
           dossierDepottageMsg.style.color="#166534";
@@ -1336,8 +1334,8 @@ async function loadPortal(user, profile) {
             const updatedPort=await sb.from("container_port_tracking").update({stage:"transferred"}).in("id",portIds).eq("stage","depotage_in_progress").select("id");
             if(updatedPort.error||!updatedPort.data||updatedPort.data.length!==portIds.length)throw new Error(updatedPort.error?.message||"Impossible de finaliser le statut des conteneurs liés au port.");
           }
-          if(movementIds.length){
-            const movementChanges={status:"depotage_termine"};
+          if(movementIds.length&&(company||transportTitle)){
+            const movementChanges={};
             if(company)movementChanges.container_company=company;
             if(transportTitle)movementChanges.transport_title=transportTitle;
             const updatedMovements=await sb.from("container_movements").update(movementChanges).in("id",movementIds).is("exit_at",null);
@@ -1349,7 +1347,6 @@ async function loadPortal(user, profile) {
           const inserted=await sb.from("stock_records").insert(payload).select("id").single();
           if(inserted.error){
             if(portIds.length)await sb.from("container_port_tracking").update({stage:"depotage_in_progress"}).in("id",portIds).eq("stage","transferred");
-            if(movementIds.length)await sb.from("container_movements").update({status:"depotage_in_progress"}).in("id",movementIds).is("exit_at",null);
             throw inserted.error;
           }
           dossierDepottageMsg.textContent=`Succès : escale ${esc} créée en stock pour le dossier ${dossier}. ${colis} colis · ${weight} kg.`;
