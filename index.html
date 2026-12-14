@@ -2749,7 +2749,7 @@ async function addContainerPortModule(parent) {
         <div><label for="portGateIn">Date d'entrée au port *</label><input id="portGateIn" type="date"></div>
       </div>
       <button id="portSave" type="button" class="btn-green">Enregistrer au port</button>
-      <p id="portMsg" role="status" aria-live="polite"></p>
+      <p id="portMsg" role="status" style="font-weight:800;padding:8px 10px;border-radius:8px;white-space:normal" aria-live="polite"></p>
     </section>
     <section style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:14px;padding:16px;margin:14px 0">
       <h3 style="margin-top:0">📥 Importer un État de chargement</h3>
@@ -3383,16 +3383,37 @@ async function addContainerPortModule(parent) {
   }
   async function transfer(r,button){
     if(r.stage!=="at_port")return;
-    if(!confirm(`Confirmer le départ de ${r.container_number} du port vers IPSEN ? Le conteneur passera dans « En transit vers IPSEN » et ne sera pas encore ajouté au parc.`))return;
+    if(!r.id){const message="Transfert impossible : identifiant du conteneur manquant. Actualisez la page.";el("portMsg").textContent=message;alert(message);return;}
+    if(!confirm(`Confirmer le départ de ${r.container_number} du port vers IPSEN ? Le conteneur sera retiré de « Au port » et apparaîtra dans « En transit vers IPSEN ». Il ne sera ajouté au parc qu'après confirmation de son arrivée.`))return;
     button.disabled=true;
+    const previousText=button.textContent;
+    button.textContent="Transfert…";
+    el("portMsg").textContent=`Transfert de ${r.container_number} en cours…`;
     try{
-      const {data,error}=await sb.from("container_port_tracking").update({stage:"in_transit"}).eq("id",r.id).eq("stage","at_port").select("id");
+      const {data,error}=await sb.from("container_port_tracking")
+        .update({stage:"in_transit"})
+        .eq("id",r.id)
+        .eq("stage","at_port")
+        .select("id,container_number,stage");
       if(error)throw error;
-      if(!data||!data.length)throw new Error("Le statut n’a pas été modifié. Actualisez la page et réessayez.");
-      el("portMsg").textContent=`${r.container_number} a quitté la liste du port. Il apparaît maintenant dans « En transit vers IPSEN ».`;
+      if(!data||data.length!==1)throw new Error("Aucune ligne n’a été modifiée. Le statut a peut-être changé ou les droits RLS empêchent la modification.");
       await refresh();
-    }catch(err){el("portMsg").textContent="Passage en transit impossible : "+(err.message||"erreur Supabase");}
-    finally{button.disabled=false;}
+      const stillAtPort=records.some(x=>x.id===r.id&&x.stage==="at_port");
+      const nowInTransit=records.some(x=>x.id===r.id&&x.stage==="in_transit");
+      if(!nowInTransit||stillAtPort)throw new Error("Supabase a répondu, mais le rafraîchissement ne confirme pas le passage en transit. Vérifiez la règle SQL/RLS.");
+      el("portMsg").textContent=`✓ ${r.container_number} a quitté « Au port » et apparaît maintenant dans « En transit vers IPSEN ».`;
+      el("portMsg").style.color="#087b61";
+      alert(`${r.container_number} : transfert confirmé. Le conteneur apparaît maintenant dans « En transit vers IPSEN ».`);
+    }catch(err){
+      const detail=err?.message||"Erreur Supabase inconnue.";
+      const message="Transfert impossible : "+detail;
+      el("portMsg").textContent=message;
+      el("portMsg").style.color="#b42318";
+      alert(message+"\n\nSi l’erreur mentionne une contrainte CHECK sur stage, exécutez le SQL de correction fourni avec cette version. Si elle mentionne RLS ou permission, il faudra corriger la policy Supabase.");
+    }finally{
+      button.disabled=false;
+      button.textContent=previousText;
+    }
   }
   async function confirmParkEntry(r,button){
     const truck=window.prompt(`Matricule du camion pour ${r.container_number} :`,"");
