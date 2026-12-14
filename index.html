@@ -4723,6 +4723,126 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
 }
 
 </style>
+
+<style id="ipsen-mobile-cards-overflow-final-fix">
+
+/* FINAL MOBILE FIX — remove desktop table minimum widths and prevent nested detail overflow */
+@media screen and (max-width: 700px) {
+  #containerPortManagementView .table-wrap:has(tbody#portActiveRows) {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+  #containerPortManagementView .table-wrap table:has(tbody#portActiveRows) {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    table-layout: auto !important;
+    overflow: visible !important;
+  }
+  #containerPortManagementView table:has(> tbody#portActiveRows) {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  #containerPortManagementView #portActiveRows {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    box-sizing: border-box !important;
+  }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+  }
+  #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:first-child {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  #containerPortManagementView #portActiveRows > tr.port-dossier-details {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+  }
+  #containerPortManagementView #portActiveRows > tr.port-dossier-details > td {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+  }
+  #containerPortManagementView #portActiveRows .port-dossier-detail-box {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+  }
+  /* Override the more-specific desktop rule that sets this nested table to 900px. */
+  #containerPortManagementView #portActiveRows .port-dossier-detail-table {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    table-layout: auto !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  #containerPortManagementView #portActiveRows .port-dossier-detail-table thead {
+    display: none !important;
+  }
+  #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody {
+    display: grid !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 9px !important;
+  }
+  #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody tr {
+    display: grid !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    box-sizing: border-box !important;
+  }
+  #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody td {
+    display: flex !important;
+    flex-direction: column !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    white-space: normal !important;
+  }
+  #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody td:last-child {
+    grid-column: 1 / -1 !important;
+  }
+  #containerPortManagementView #portActiveRows .port-dossier-detail-table button {
+    max-width: 100% !important;
+    white-space: normal !important;
+  }
+}
+
+</style>
 </head><body><h1>IPSEN LOGISTICS — Liste des conteneurs</h1><p>Édité le ${new Date().toLocaleString("fr-FR")} — ${lastFilteredMovements.length} résultat(s)</p><table><thead><tr><th>N° conteneur</th><th>Compagnie</th><th>Type</th><th>Entrée</th><th>Sortie</th><th>Durée</th><th>Statut</th></tr></thead><tbody>${rows}</tbody></table><script>window.onload=()=>window.print()<\/script></body></html>`);
     w.document.close();
   });
