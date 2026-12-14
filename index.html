@@ -374,6 +374,8 @@ footer{padding:10px!important}
   .stat-value { font-size: 17px !important; }
 }
 
+/* Évite le flash du menu avant son regroupement final après chargement des modules */
+#adminSectionsNav:not([data-grouped="true"]){visibility:hidden!important}
 </style>
   <style id="ipsen-container-responsive-dossier">
   /* Vue en fiches : évite les 14 colonnes serrées et les chevauchements */
