@@ -741,7 +741,7 @@ function wrapEscaleActions(actionCell, menuLabel = "⚙ Actions") {
 function makePanel(title, admin, staff=false) {
   const panel=document.createElement("section");panel.className="card";panel.style.marginTop="20px";
   panel.innerHTML=`<div class="toolbar"><div><h1>${title}</h1><p>Tableau de bord logistique IPSEN</p></div><div class="toolbar-actions">${admin?'<button id="newEscaleBtn" type="button">＋ Nouvelle escale</button><button id="importExcelBtn" type="button" class="btn-green">📥 Importer depuis Excel</button><button id="manageAccountsBtn" type="button" class="btn-amber">👤 Créer un compte</button><button id="managePasswordsBtn" type="button" class="btn-light">🔑 Gérer les mots de passe</button>':''}<button id="logout" class="btn-light" type="button">Se déconnecter</button></div></div>
-  ${(admin||staff)?`<nav id="adminSectionsNav" aria-label="Sections de gestion" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:24px 0 26px"><button type="button" id="showStockSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📦<br>État de stock extérieur</button><button type="button" id="showInteriorStockSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🏬<br>État de stock intérieur</button><button type="button" id="showContainersSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🚛<br>État des conteneurs</button>${admin?'<button type="button" id="showPortContainersSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">⚓<br>Conteneurs au port</button><button type="button" id="showTransitContainersSection" class="section-nav-button btn-light" aria-label="Conteneurs en transit vers IPSEN" aria-pressed="false" style="position:relative;min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🚛<span id="transitContainersBadge" style="display:none;position:absolute;top:8px;right:10px;min-width:26px;height:26px;padding:0 7px;border-radius:20px;background:#dc2626;color:#fff;font-size:14px;font-weight:900;line-height:26px;text-align:center">0</span><br>En transit vers IPSEN</button>':''}${admin?'<button type="button" id="showTrackingDashboard" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🌍<br>Container Tracking</button><button type="button" id="showVacantLocationsSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📍<br>Espaces libres</button>':''}<button type="button" id="showReturnBonsSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📄<br>Suivi des bons de restitution</button><button type="button" id="showSubcontractorPointageSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🕒<br>Pointage sous-traitance</button><button type="button" id="showExitRequestsSection" class="section-nav-button btn-light" aria-label="Demandes de sortie" title="Demandes de sortie" aria-pressed="false" style="position:relative;min-height:72px;padding:14px 18px;font-size:28px;border-radius:16px;align-self:center">🔔<span id="exitRequestsBadge" style="display:none;position:absolute;top:5px;right:8px;min-width:23px;height:23px;padding:0 6px;border-radius:20px;background:#dc2626;color:white;font-size:13px;font-weight:800;line-height:23px;text-align:center">0</span><span style="display:block;font-size:13px;margin-top:5px">Demandes</span></button><button type="button" id="showInventoryReminderSection" class="section-nav-button btn-light" aria-label="Rappels inventaire" title="Rappels inventaire" aria-pressed="false" style="position:relative;min-height:72px;padding:14px 18px;font-size:28px;border-radius:16px;align-self:center">📦<span id="inventoryReminderBadge" style="display:none;position:absolute;top:5px;right:8px;min-width:23px;height:23px;padding:0 6px;border-radius:20px;background:#dc2626;color:white;font-size:13px;font-weight:800;line-height:23px;text-align:center">0</span><span style="display:block;font-size:13px;margin-top:5px">Inventaire</span></button></nav>`:''}
+  ${(admin||staff)?`<nav id="adminSectionsNav" aria-label="Sections de gestion" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:24px 0 26px"><button type="button" id="showStockSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📦<br>État de stock extérieur</button><button type="button" id="showInteriorStockSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🏬<br>État de stock intérieur</button><button type="button" id="showContainersSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🚛<br>État des conteneurs au parc</button>${admin?'<button type="button" id="showPortContainersSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">⚓<br>Conteneurs au port</button><button type="button" id="showTransitContainersSection" class="section-nav-button btn-light" aria-label="Conteneurs en transit vers IPSEN" aria-pressed="false" style="position:relative;min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🚛<span id="transitContainersBadge" style="display:none;position:absolute;top:8px;right:10px;min-width:26px;height:26px;padding:0 7px;border-radius:20px;background:#dc2626;color:#fff;font-size:14px;font-weight:900;line-height:26px;text-align:center">0</span><br>En transit vers IPSEN</button>':''}${admin?'<button type="button" id="showTrackingDashboard" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🌍<br>Container Tracking</button><button type="button" id="showVacantLocationsSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📍<br>Espaces libres</button>':''}<button type="button" id="showReturnBonsSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📄<br>Suivi des bons de restitution</button><button type="button" id="showSubcontractorPointageSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🕒<br>Pointage sous-traitance</button><button type="button" id="showExitRequestsSection" class="section-nav-button btn-light" aria-label="Demandes de sortie" title="Demandes de sortie" aria-pressed="false" style="position:relative;min-height:72px;padding:14px 18px;font-size:28px;border-radius:16px;align-self:center">🔔<span id="exitRequestsBadge" style="display:none;position:absolute;top:5px;right:8px;min-width:23px;height:23px;padding:0 6px;border-radius:20px;background:#dc2626;color:white;font-size:13px;font-weight:800;line-height:23px;text-align:center">0</span><span style="display:block;font-size:13px;margin-top:5px">Demandes</span></button><button type="button" id="showInventoryReminderSection" class="section-nav-button btn-light" aria-label="Rappels inventaire" title="Rappels inventaire" aria-pressed="false" style="position:relative;min-height:72px;padding:14px 18px;font-size:28px;border-radius:16px;align-self:center">📦<span id="inventoryReminderBadge" style="display:none;position:absolute;top:5px;right:8px;min-width:23px;height:23px;padding:0 6px;border-radius:20px;background:#dc2626;color:white;font-size:13px;font-weight:800;line-height:23px;text-align:center">0</span><span style="display:block;font-size:13px;margin-top:5px">Inventaire</span></button></nav>`:''}
   <div id="stockManagementView" class="${admin?'hide':''}">
   <div id="stats" class="stats-grid"><div class="stat">Chargement des indicateurs…</div></div>
   ${admin?`<section id="importExcelPanel" class="hide" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:18px;border-radius:14px;margin:18px 0"><h3>📥 Importer les escales depuis Excel</h3><p>Colonnes reconnues : Client, ESC, RUB, Date d'entrée, Nombre de colis, Poids brut (kg). Le nom du client dans Excel est facultatif si vous choisissez un client par défaut ci-dessous.</p><label for="importDefaultClient">Client par défaut (si le fichier ne contient pas le client)</label><select id="importDefaultClient"><option value="">Choisir un client par défaut</option></select><label for="importExcelFile">Fichier Excel (.xlsx, .xls) ou CSV</label><input id="importExcelFile" type="file" accept=".xlsx,.xls,.csv" /><div class="form-actions"><button id="previewExcelBtn" type="button">Vérifier le fichier</button><button id="runExcelImportBtn" type="button" class="btn-green" disabled>Importer les escales valides</button><button id="cancelExcelImportBtn" type="button" class="btn-light">Fermer</button></div><p id="importExcelMsg" role="status"></p><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Ligne Excel</th><th>Client</th><th>ESC</th><th>RUB</th><th>Date entrée</th><th>Colis</th><th>Poids brut</th><th>Résultat</th></tr></thead><tbody id="importExcelRows"><tr><td colspan="8">Choisissez un fichier puis cliquez sur « Vérifier le fichier ».</td></tr></tbody></table></div></section>`:''}
@@ -1298,6 +1298,40 @@ async function loadPortal(user, profile) {
       await addContainerTrackingModule(panel);
       await addVacantLocationsDashboard(panel);
       await addExitRequestsModule(panel, clientNames);
+    }
+    // Regroupement du tableau de bord : conteneurs, stock et administratif.
+    // Les boutons existants sont déplacés sans changer leurs identifiants ni leurs handlers.
+    const mainNav=panel.querySelector("#adminSectionsNav");
+    if(mainNav && !mainNav.dataset.grouped){
+      const buttonIds={
+        containers:["showContainersSection","showPortContainersSection","showTransitContainersSection","showTrackingDashboard"],
+        stock:["showStockSection","showInteriorStockSection","showVacantLocationsSection"],
+        admin:["showReturnBonsSection","showSubcontractorPointageSection","showExitRequestsSection","showInventoryReminderSection"]
+      };
+      const allButtons=new Map([...mainNav.querySelectorAll(":scope > button")].map(b=>[b.id,b]));
+      const categoryBar=document.createElement("div");
+      categoryBar.className="ipsen-category-bar";
+      categoryBar.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 14px";
+      const content=document.createElement("div");content.className="ipsen-category-content";
+      const labels={containers:"🚛 Gestion des conteneurs",stock:"📦 Gestion du stock",admin:"📄 Gestion administrative"};
+      let activeCategory=null;
+      Object.entries(buttonIds).forEach(([key,ids])=>{
+        const categoryButton=document.createElement("button");categoryButton.type="button";categoryButton.className="ipsen-category-button btn-light";categoryButton.textContent=labels[key];categoryButton.setAttribute("aria-expanded","false");categoryButton.style.cssText="min-height:78px;padding:16px 12px;border-radius:16px;font-size:clamp(15px,1.8vw,21px);font-weight:800;white-space:normal";
+        categoryBar.appendChild(categoryButton);
+        const group=document.createElement("div");group.className="ipsen-category-group";group.dataset.category=key;group.style.cssText="display:none;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:0 0 16px";
+        ids.forEach(id=>{const b=allButtons.get(id);if(b){b.style.minHeight="94px";b.style.padding="18px 14px";b.style.fontSize="clamp(16px,1.8vw,21px)";group.appendChild(b);}});
+        content.appendChild(group);
+        categoryButton.addEventListener("click",()=>{
+          activeCategory=activeCategory===key?null:key;
+          content.querySelectorAll(".ipsen-category-group").forEach(g=>g.style.display=g.dataset.category===activeCategory?"grid":"none");
+          categoryBar.querySelectorAll(".ipsen-category-button").forEach((b,i)=>{const selected=["containers","stock","admin"][i]===activeCategory;b.className="ipsen-category-button "+(selected?"btn-green":"btn-light");b.setAttribute("aria-expanded",String(selected));});
+          if(activeCategory){const target=content.querySelector(`[data-category="${activeCategory}"]`);target?.scrollIntoView({behavior:"smooth",block:"nearest"});}
+        });
+      });
+      mainNav.replaceChildren(categoryBar,content);
+      mainNav.dataset.grouped="true";
+      mainNav.style.cssText="display:block;margin:24px 0 26px";
+      const responsive=document.createElement("style");responsive.textContent="@media(max-width:640px){.ipsen-category-bar{grid-template-columns:1fr!important}.ipsen-category-button{min-height:62px!important}.ipsen-category-group{grid-template-columns:1fr!important}}";mainNav.appendChild(responsive);
     }
     const stockView=panel.querySelector("#stockManagementView");
     const stockBtn=panel.querySelector("#showStockSection"), containersBtn=panel.querySelector("#showContainersSection"), bonsBtn=panel.querySelector("#showReturnBonsSection");
@@ -2178,7 +2212,7 @@ async function addContainerPortModule(parent) {
     <p>Gestion indépendante du parc IPSEN. Le départ du port passe d’abord par « En transit vers IPSEN » ; l’entrée au parc est confirmée après saisie du camion et du contrôle des dégâts.</p>
     <section id="transitContainersSection" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:18px;margin:16px 0">
       <h3 style="margin-top:0">🚛 Conteneurs en transit vers IPSEN <span id="transitSectionCount" style="display:inline-block;background:#dc2626;color:#fff;border-radius:20px;padding:3px 10px;font-size:14px">0</span></h3>
-      <p>Ces conteneurs ont quitté la liste « Au port ». Saisissez le matricule du camion et confirmez les dégâts à l’entrée pour les faire apparaître dans « État des conteneurs » au parc IPSEN.</p>
+      <p>Ces conteneurs ont quitté la liste « Au port ». Saisissez le matricule du camion et confirmez les dégâts à l’entrée pour les faire apparaître dans « État des conteneurs au parc ».</p>
       <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Dossier MADE</th><th>Action</th></tr></thead><tbody id="transitContainerRows"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>
       <p id="transitMsg" role="status" aria-live="polite"></p>
     </section>
@@ -2484,7 +2518,7 @@ async function addContainerPortModule(parent) {
     button.disabled=true;
     try{
       const alreadyInPark=await getAlreadyInPark([r.container_number]);
-      if(alreadyInPark.has(String(r.container_number).toUpperCase()))throw new Error("Ce conteneur existe déjà dans État des conteneurs et n'a pas été ajouté une deuxième fois.");
+      if(alreadyInPark.has(String(r.container_number).toUpperCase()))throw new Error("Ce conteneur existe déjà dans État des conteneurs au parc et n'a pas été ajouté une deuxième fois.");
       const {data:userData,error:userError}=await sb.auth.getUser();
       if(userError)throw userError;
       const {data:movement,error:insertError}=await sb.from("container_movements").insert({
@@ -2525,7 +2559,7 @@ async function addContainerPortModule(parent) {
     const btn=el("portSave");btn.disabled=true;
     try{
       const alreadyInPark=await getAlreadyInPark([number]);
-      if(alreadyInPark.has(number)){el("portMsg").textContent="Ce conteneur existe déjà dans État des conteneurs (il est encore au parc IPSEN). Il ne sera pas ajouté au port.";return;}
+      if(alreadyInPark.has(number)){el("portMsg").textContent="Ce conteneur existe déjà dans État des conteneurs au parc (il est encore au parc IPSEN). Il ne sera pas ajouté au port.";return;}
       const {data:userData}=await sb.auth.getUser();
       const {error}=await sb.from("container_port_tracking").insert({container_number:number,container_company:company,container_type:type,preavis_date:preavis,port_entry_date:gate,stage:"at_port",created_by:userData.user?.id});
       if(error)throw error;
@@ -2776,7 +2810,7 @@ async function addContainerPortModule(parent) {
       const result=document.createElement("td");
       const duplicate=records.some(x=>x.container_number===r.number&&x.stage==="at_port");
       const inPark=parkNumbers.has(r.number);
-      result.textContent=duplicate?"Déjà au port":(inPark?"Déjà dans État des conteneurs":(!r.company||!r.gate?"À compléter":"Prêt"));
+      result.textContent=duplicate?"Déjà au port":(inPark?"Déjà dans État des conteneurs au parc":(!r.company||!r.gate?"À compléter":"Prêt"));
       result.style.color=(duplicate||inPark)?"#b91c1c":(!r.company||!r.gate?"#b45309":"#166534");
       tr.appendChild(result);body.appendChild(tr);
     });
@@ -2830,14 +2864,14 @@ async function addContainerPortModule(parent) {
         const details=[];
         if(existingDossier.atPort)details.push(existingDossier.atPort+" encore(s) au port");
         if(existingDossier.transferred)details.push(existingDossier.transferred+" transféré(s) vers IPSEN");
-        if(existingDossier.movements)details.push(existingDossier.movements+" déjà enregistré(s) dans État des conteneurs");
+        if(existingDossier.movements)details.push(existingDossier.movements+" déjà enregistré(s) dans État des conteneurs au parc");
         ocrMessage(`⚠️ DOSSIER DÉJÀ EN COURS / TRAITÉ : ${existingDossier.dossier}. ${existingDossier.total} conteneur(s) déjà connu(s)${details.length?" — "+details.join(", "):""}. Import bloqué pour éviter les doublons. Consultez le dossier existant dans le suivi.`);
         return;
       }
       const parkNumbers=await getAlreadyInPark(importRows.map(r=>r.number));
       const toInsert=importRows.filter(r=>!records.some(x=>x.container_number===r.number&&x.stage==="at_port")&&!parkNumbers.has(r.number));
       const skipped=importRows.length-toInsert.length;
-      if(!toInsert.length){ocrMessage("Aucun conteneur importé : ils sont déjà au port ou déjà présents dans État des conteneurs.");return;}
+      if(!toInsert.length){ocrMessage("Aucun conteneur importé : ils sont déjà au port ou déjà présents dans État des conteneurs au parc.");return;}
       const {data:userData}=await sb.auth.getUser();
       const payload=toInsert.map(r=>({container_number:r.number,container_company:r.company.trim().toUpperCase(),container_type:r.type,preavis_date:r.preavis||manifestMeta.preavis,port_entry_date:r.gate,stage:"at_port",created_by:userData.user?.id,dossier_number:manifestMeta.dossier||null,port_origin:manifestMeta.origin||null,transport_title:manifestMeta.transportTitle||null,consignee:manifestMeta.consignee||null,pallets_count:manifestMeta.pallets?Number(manifestMeta.pallets):null}));
       const {error}=await sb.from("container_port_tracking").insert(payload);
