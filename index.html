@@ -1241,12 +1241,16 @@ async function loadPortal(user, profile) {
     const dossierDepottageDetails=panel.querySelector("#dossierDepottageDetails");
     let selectedDepottage={dossier:"",rows:[],clientId:"",pallets:null};
     const depottageNorm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
-    function renderDepottageDetails(rows,dossier){
+    const depottageMarkerRe=/\[\[IPSEN_DEPOTAGE_EN_COURS\|([^\]]+)\]\]/;
+    const getDepottageStartedAt=notes=>{const m=String(notes||"").match(depottageMarkerRe);return m?m[1]:null;};
+    const withDepottageMarker=(notes,startedAt)=>`${String(notes||"").replace(depottageMarkerRe,"").trim()}${String(notes||"").trim()?"\n":""}[[IPSEN_DEPOTAGE_EN_COURS|${startedAt}]]`;
+    const withoutDepottageMarker=notes=>String(notes||"").replace(depottageMarkerRe,"").trim()||null;
+    function renderDepottageDetails(rows,dossier,showFinishForm=false){
       selectedDepottage={dossier,rows,clientId:"",pallets:rows.find(r=>r.pallets_count!==null&&r.pallets_count!==undefined)?.pallets_count??null};
       const sample=rows[0]||{};
       const stageSet=new Set(rows.map(r=>r.stage));
       const allTransferred=rows.every(r=>r.stage==="transferred");
-      const allUnloading=rows.every(r=>r.stage==="depotage_in_progress");
+      const allUnloading=rows.every(r=>r.stage==="depotage_in_progress"||!!getDepottageStartedAt(r.movement_notes));
       const consigneeKey=depottageNorm(sample.consignee);
       const matchedClient=clients.find(c=>depottageNorm(c.name)===consigneeKey);
       const options=clients.map(c=>`<option value="${String(c.id).replace(/"/g,"&quot;")}">${String(c.name||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}</option>`).join("");
@@ -1256,6 +1260,15 @@ async function loadPortal(user, profile) {
       if(allTransferred){
         actionHtml=`<p style="color:#475569;margin:12px 0">Le dossier est arrivé au parc IPSEN. Vous pouvez démarrer le dépotage.</p><button id="startDossierDepottage" type="button" class="btn-amber">🚧 Démarrer le dépotage</button>`;
       }else if(allUnloading){
+        const startedAt=rows.map(r=>getDepottageStartedAt(r.movement_notes)).find(Boolean)||null;
+        if(!showFinishForm){
+          actionHtml=`<div style="margin-top:14px;padding:14px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px">
+            <div style="font-weight:800;color:#9a3412">⏳ Dépotage en cours</div>
+            <p style="margin:6px 0;color:#64748b">Le dépotage est démarré. Laissez l’équipe terminer le travail. Quand le dépotage est réellement terminé, cliquez sur le bouton ci-dessous pour saisir les informations manquantes et créer l’escale en stock.</p>
+            ${startedAt?`<small style="display:block;color:#64748b;margin-bottom:10px">Début du dépotage : ${new Date(startedAt).toLocaleString("fr-FR",{timeZone:"Africa/Tunis"})}</small>`:""}
+            <button id="openFinishDossierDepottage" type="button" class="btn-green">✓ Terminer le dépotage</button>
+          </div>`;
+        }else{
         const clientSelect=matchedClient?`<input type="hidden" id="depottageClient" value="${String(matchedClient.id).replace(/"/g,"&quot;")}"><div style="padding:10px;background:#ecfdf5;border-radius:9px"><small>Client associé automatiquement</small><strong style="display:block">${String(matchedClient.name).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}</strong></div>`:`<label style="display:block">Client / Destinataire<select id="depottageClient" required style="width:100%"><option value="">Choisir le client…</option>${options}</select></label>`;
         const colisField=selectedDepottage.pallets!==null?info("Nombre de colis (manifeste)",selectedDepottage.pallets):`<label>Nombre de colis *<input id="depottageColis" type="number" min="0" step="1" required placeholder="À compléter"></label>`;
         const companyField=missing(sample.container_company)?`<label>Compagnie / Transporteur<input id="depottageCompany" placeholder="À compléter si connu"></label>`:"";
@@ -1268,7 +1281,8 @@ async function loadPortal(user, profile) {
             ${clientSelect}${colisField}${companyField}${titleField}
           </div>
           <p style="font-size:12px;color:#64748b;margin:8px 0">Date d’entrée en stock : aujourd’hui (${todayTunisKey()}). Le dossier MADE, la compagnie, le destinataire et les autres données du manifeste seront liés automatiquement.</p>
-          <button id="finishDossierDepottage" type="button" class="btn-green">✓ Terminer et enregistrer l’escale en stock</button>`;
+          <button id="finishDossierDepottage" type="button" class="btn-green">✓ Confirmer la fin et enregistrer l’escale en stock</button>`;
+        }
       }else{
         actionHtml=`<p style="color:#b45309;margin-top:12px">Les conteneurs de ce dossier n’ont pas tous le même statut (${[...stageSet].join(", ")}). Vérifiez leur transfert au parc avant de continuer.</p>`;
       }
@@ -1291,18 +1305,31 @@ async function loadPortal(user, profile) {
             if(error)throw error;
             if(!data||data.length!==portIds.length)throw new Error("Certains conteneurs liés au port n’ont pas pu passer en dépotage. Actualisez et vérifiez leur statut.");
           }
-          // Les anciens mouvements du parc n'ont pas de statut dépotage dédié.
-          // Ne pas écrire dans container_movements.status : sa contrainte CHECK refuse cette valeur.
-          // L'étape est gardée dans l'écran pendant cette session; les lignes port liées sont mises à jour si elles existent.
+          // Persist the in-progress state in the existing notes field so Admin and Staff see it on every device.
+          // Do not write a new value to container_movements.status: its CHECK constraint rejects custom statuses.
+          const startedAt=new Date().toISOString();
+          const savedMovementIds=[];
+          for(const r of rows){
+            if(!r.container_movement_id)continue;
+            const notes=withDepottageMarker(r.movement_notes,startedAt);
+            const saved=await sb.from("container_movements").update({notes}).eq("id",r.container_movement_id).is("exit_at",null);
+            if(saved.error)throw saved.error;
+            savedMovementIds.push(r.container_movement_id);
+            r.movement_notes=notes;
+          }
+          if(savedMovementIds.length!==rows.length)throw new Error("Impossible d’enregistrer l’état partagé pour tous les conteneurs du dossier.");
           rows.forEach(r=>r.stage="depotage_in_progress");
-          dossierDepottageMsg.textContent=`Dépotage démarré pour le dossier ${dossier}.`;
+          dossierDepottageMsg.textContent=`Dépotage démarré pour le dossier ${dossier}. L’état est maintenant visible par Admin et Staff.`;
           dossierDepottageMsg.style.color="#166534";
-          renderDepottageDetails(rows,dossier);
+          await refresh();
+          renderDepottageDetails(rows,dossier,false);
         }catch(err){
           dossierDepottageMsg.textContent="Démarrage impossible : "+(err.message||"Erreur Supabase.");
           dossierDepottageMsg.style.color="#b91c1c";startBtn.disabled=false;
         }
       });
+      const openFinishBtn=dossierDepottageDetails.querySelector("#openFinishDossierDepottage");
+      openFinishBtn?.addEventListener("click",()=>renderDepottageDetails(rows,dossier,true));
       const finishBtn=dossierDepottageDetails.querySelector("#finishDossierDepottage");
       finishBtn?.addEventListener("click",async()=>{
         const esc=dossierDepottageDetails.querySelector("#depottageEsc").value.trim();
@@ -1349,6 +1376,12 @@ async function loadPortal(user, profile) {
             if(portIds.length)await sb.from("container_port_tracking").update({stage:"depotage_in_progress"}).in("id",portIds).eq("stage","transferred");
             throw inserted.error;
           }
+          for(const r of rows){
+            if(!r.container_movement_id)continue;
+            const cleaned=await sb.from("container_movements").update({notes:withoutDepottageMarker(r.movement_notes)}).eq("id",r.container_movement_id).is("exit_at",null);
+            if(cleaned.error)throw new Error("L’escale est créée en stock, mais l’état dépotage n’a pas pu être effacé pour tous les conteneurs : "+cleaned.error.message);
+            r.movement_notes=withoutDepottageMarker(r.movement_notes);
+          }
           dossierDepottageMsg.textContent=`Succès : escale ${esc} créée en stock pour le dossier ${dossier}. ${colis} colis · ${weight} kg.`;
           dossierDepottageMsg.style.color="#166534";
           dossierDepottageDetails.style.display="none";
@@ -1368,7 +1401,7 @@ async function loadPortal(user, profile) {
       try{
         // Le dépotage commence uniquement après l'entrée physique au parc.
         // La référence principale est donc le mouvement IPSEN, pas la ligne du port.
-        const found=await sb.from("container_movements").select("id,container_number,container_company,container_type,dossier_number,transport_title,entry_at,exit_at,truck_registration,has_damage").ilike("dossier_number",dossier).limit(1000);
+        const found=await sb.from("container_movements").select("id,container_number,container_company,container_type,dossier_number,transport_title,entry_at,exit_at,truck_registration,has_damage,notes").ilike("dossier_number",dossier).limit(1000);
         if(found.error)throw found.error;
         const parkMovements=(found.data||[]).filter(m=>!m.exit_at);
         if(!parkMovements.length)throw new Error("Aucun conteneur de ce dossier n’est actuellement au parc IPSEN. Vérifiez son entrée au parc dans « État des conteneurs ».");
@@ -1383,8 +1416,8 @@ async function loadPortal(user, profile) {
             dossier_number:m.dossier_number||port.dossier_number||dossier,transport_title:m.transport_title||port.transport_title||null,
             consignee:port.consignee||null,pallets_count:port.pallets_count??null,
             port_origin:port.port_origin||null,preavis_date:port.preavis_date||null,port_entry_date:port.port_entry_date||null,
-            park_entry_at:m.entry_at,truck_registration:m.truck_registration,has_damage:m.has_damage,
-            stage:port.stage||((m.status==="depotage_in_progress")?"depotage_in_progress":"transferred")};
+            park_entry_at:m.entry_at,truck_registration:m.truck_registration,has_damage:m.has_damage,movement_notes:m.notes||null,
+            stage:port.stage||((getDepottageStartedAt(m.notes)?"depotage_in_progress":"transferred"))};
         });
         const existing=await sb.from("stock_records").select("id,esc,statut").eq("num_dossier",dossier).limit(1);
         if(existing.error)throw existing.error;
@@ -3937,7 +3970,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     const list=movements.filter(m=>norm(m.dossier_number)===norm(value)).sort((a,b)=>new Date(a.entry_at||0)-new Date(b.entry_at||0));
     if(!list.length){alert("Aucun conteneur trouvé pour le dossier "+value);return;}
     const esc=v=>String(v??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-    const cards=list.map((m,i)=>{const returned=!!m.exit_at;return `<article class="container-card"><div class="num">${i+1}. ${esc(m.container_number)}</div><div class="state ${returned?'returned':'inside'}">${returned?'RESTITUÉE / SORTIE':'ENCORE AU PARC'}</div><div class="details"><span><b>Compagnie :</b> ${esc(m.container_company||'—')}</span><span><b>Type :</b> ${esc(m.container_type?m.container_type+' pieds':'—')}</span><span><b>Entrée :</b> ${esc(formatDate(m.entry_at))}</span><span><b>Sortie :</b> ${esc(m.exit_at?formatDate(m.exit_at):'—')}</span><span><b>Matricule entrée :</b> ${esc(m.truck_registration||'—')}</span><span><b>Matricule sortie :</b> ${esc(m.exit_truck_registration||'—')}</span></div></article>`;}).join('');
+    const cards=list.map((m,i)=>{const returned=!!m.exit_at;return `<article class="container-card"><div class="num">${i+1}. ${esc(m.container_number)}</div><div class="state ${returned?'returned':'inside'}">${returned?'RESTITUÉE / SORTIE':(getParkDepottageStartedAt(m.notes)?'🚧 EN COURS DE DÉPOTAGE':'ENCORE AU PARC')}</div><div class="details"><span><b>Compagnie :</b> ${esc(m.container_company||'—')}</span><span><b>Type :</b> ${esc(m.container_type?m.container_type+' pieds':'—')}</span><span><b>Entrée :</b> ${esc(formatDate(m.entry_at))}</span><span><b>Sortie :</b> ${esc(m.exit_at?formatDate(m.exit_at):'—')}</span><span><b>Matricule entrée :</b> ${esc(m.truck_registration||'—')}</span><span><b>Matricule sortie :</b> ${esc(m.exit_truck_registration||'—')}</span></div></article>`;}).join('');
     const inside=list.filter(m=>!m.exit_at).length, returned=list.length-inside;
     const w=window.open('','_blank','width=900,height=1100'); if(!w){alert('Autorisez les fenêtres pop-up pour imprimer.');return;}
     w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>IPSEN - Dossier ${esc(value)}</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#17324d;margin:0;padding:12mm}.sheet{border:2px solid #173f65;border-radius:10px;padding:10mm}.brand{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #d9e7f4;padding-bottom:12px}.logo{font-size:30px;font-weight:900;letter-spacing:2px;color:#073b70}.logo small{display:block;font-size:10px;letter-spacing:3px;color:#64809b}.title{text-align:center;background:#082f63;color:#fff;padding:14px;margin:18px 0;border-radius:7px;font-size:20px}.summary{display:flex;justify-content:space-around;background:#edf5fc;padding:12px;border-radius:7px;margin-bottom:16px}.container-card{border:1px solid #cbd8e5;border-radius:8px;padding:12px;margin:10px 0;break-inside:avoid}.num{font-size:16px;font-weight:800;margin-bottom:8px}.state{font-weight:800;padding:6px 9px;border-radius:5px;display:inline-block;font-size:11px}.inside{background:#fef3c7;color:#92400e}.returned{background:#dcfce7;color:#166534}.details{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:12px}.foot{margin-top:22px;text-align:right;color:#64748b;font-size:11px}.print{display:block;margin:16px auto;padding:10px 20px;background:#075db5;color:white;border:0;border-radius:6px}@page{size:A4;margin:10mm}@media print{body{padding:0}.print{display:none}}</style></head><body><div class="sheet"><header class="brand"><div class="logo">IPSEN<small>LOGISTICS</small></div><div><b>ÉTAT DU PARC</b><br><small>${new Date().toLocaleDateString('fr-FR')}</small></div></header><h1 class="title">SUIVI DES CONTENEURS — DOSSIER ${esc(value)}</h1><div class="summary"><span>Total : <b>${list.length}</b></span><span>Encore au parc : <b>${inside}</b></span><span>Restitués : <b>${returned}</b></span></div>${cards}<div class="foot">IPSEN LOGISTICS — Document généré le ${new Date().toLocaleString('fr-FR')}</div></div><button class="print" onclick="window.print()">Imprimer</button></body></html>`);
@@ -3959,6 +3992,10 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     w.document.close();
   }
   el("cPrintSelectedTransalia")?.addEventListener("click",printSelectedTransalia);
+  function getParkDepottageStartedAt(notes){
+    const match=String(notes||"").match(/\[\[IPSEN_DEPOTAGE_EN_COURS\|([^\]]+)\]\]/);
+    return match?match[1]:null;
+  }
   function renderRows(){
     const normalizeSearch = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const q=normalizeSearch(el("cSearch").value), tbody=el("cRows"); tbody.replaceChildren();
@@ -4005,11 +4042,16 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
         ["Compagnie",x.container_company||"—"], ["Type",x.container_type?`${x.container_type} pieds`:"—"],
         ["Dégâts entrée",x.has_damage??"—"], ["Dégâts sortie",x.exit_has_damage??(x.exit_at?"Non renseigné":"—")],
         ["Matricule entrée",x.truck_registration||"—"], ["Matricule sortie",x.exit_truck_registration|| (x.exit_at?"Non renseigné":"—")],
-        ["Entrée",formatDate(x.entry_at)], ["Sortie",formatDate(x.exit_at)], ["Durée",duration(x.entry_at,x.exit_at)], ["Statut",x.exit_at?"Sorti":"Dans le parc"]
+        ["Entrée",formatDate(x.entry_at)], ["Sortie",formatDate(x.exit_at)], ["Durée",duration(x.entry_at,x.exit_at)], ["Statut",x.exit_at?"Sorti":(getParkDepottageStartedAt(x.notes)?"EN COURS DE DÉPOTAGE":"Dans le parc")]
       ];
       vals.forEach(([label,value])=>{
         const td=document.createElement("td"); td.dataset.label=label;
-        if(label==="N° dossier" && x.dossier_number){
+        if(label==="Statut" && !x.exit_at && getParkDepottageStartedAt(x.notes)){
+          const badge=document.createElement("span");
+          badge.textContent="🚧 EN COURS DE DÉPOTAGE";
+          badge.style.cssText="display:inline-block;padding:5px 9px;border-radius:999px;background:#ffedd5;color:#9a3412;font-weight:850;font-size:11px;white-space:nowrap;";
+          td.appendChild(badge);
+        } else if(label==="N° dossier" && x.dossier_number){
           const dossierLink=document.createElement("button");
           dossierLink.type="button";
           dossierLink.textContent=String(value);
