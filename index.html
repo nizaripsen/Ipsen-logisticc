@@ -2782,7 +2782,7 @@ async function addContainerPortModule(parent) {
       <div><button id="portExportExcel" type="button" class="btn-green" style="min-height:46px;width:100%">📊 Exporter les conteneurs au port (Excel)</button></div>
     </div>
     <p id="portExportMsg" role="status" aria-live="polite"></p>
-    <div class="table-wrap"><table><thead><tr><th>N° Dossier MADE</th><th>Compagnie / Transporteur</th><th>Total cadres</th><th>Nombre de colis</th><th>Client / Destinataire</th><th>Date escale</th><th>Franchise restante</th><th>État du dossier</th><th>Conteneurs encore au port / Actions</th></tr></thead><tbody id="portActiveRows"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>N° Dossier MADE</th><th>Compagnie / Transporteur</th><th>Total cadres</th><th>Nombre de colis</th><th>Client / Destinataire</th><th>Date entrée au port</th><th>Jours au port</th><th>Franchise restante</th><th>État du dossier</th><th>Conteneurs encore au port / Actions</th></tr></thead><tbody id="portActiveRows"></tbody></table></div>
   `;
   const portStyle=document.createElement("style");
   portStyle.textContent=`
@@ -2854,7 +2854,7 @@ async function addContainerPortModule(parent) {
       }
       #containerPortManagementView .table-wrap > table:has(> tbody#portActiveRows) {
         display:table!important;
-        width:100%!important; min-width:1180px!important; max-width:none!important;
+        width:100%!important; min-width:1320px!important; max-width:none!important;
         table-layout:auto!important; border-collapse:separate!important;
         border-spacing:0!important; overflow:visible!important;
       }
@@ -2968,12 +2968,13 @@ async function addContainerPortModule(parent) {
       #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(4)::before {content:"NOMBRE DE COLIS"!important}
       #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(5)::before {content:"CLIENT / DESTINATAIRE"!important}
       #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(6)::before {content:"DATE ESCALE"!important}
-      #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(7)::before {content:"FRANCHISE RESTANTE"!important}
-      #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(8)::before {content:"ÉTAT DU DOSSIER"!important}
+      #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(7)::before {content:"JOURS AU PORT"!important}
+      #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(8)::before {content:"FRANCHISE RESTANTE"!important}
       #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(9) {
         grid-column:1/-1!important;border-bottom:0!important;width:100%!important;
       }
-      #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(9)::before {content:"CONTENEURS / ACTIONS"!important}
+      #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(9)::before {content:"ÉTAT DU DOSSIER"!important}
+      #containerPortManagementView #portActiveRows > tr:not(.port-dossier-details) > td:nth-child(10)::before {content:"CONTENEURS / ACTIONS"!important}
       #containerPortManagementView #portActiveRows td::before {
         display:block!important;max-width:100%!important;color:#64748b!important;
         font-size:10px!important;font-weight:800!important;line-height:1.25!important;
@@ -3029,8 +3030,10 @@ async function addContainerPortModule(parent) {
       #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody td:nth-child(1)::before {content:"CONTENEUR"!important}
       #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody td:nth-child(2)::before {content:"COMPAGNIE"!important}
       #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody td:nth-child(3)::before {content:"TYPE"!important}
-      #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody td:nth-child(4)::before {content:"FRANCHISE RESTANTE"!important}
-      #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody td:nth-child(5)::before {content:"TITRE DE TRANSPORT"!important}
+      #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody td:nth-child(4)::before {content:"JOURS AU PORT"!important}
+      #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody td:nth-child(5)::before {content:"FRANCHISE RESTANTE"!important}
+      #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody td:nth-child(6)::before {content:"TITRE DE TRANSPORT"!important}
+      #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody td:nth-child(7)::before {content:"ACTION"!important}
       #containerPortManagementView #portActiveRows .port-dossier-detail-table tbody td:nth-child(6) {
         grid-column:1/-1!important;border-bottom:0!important;width:100%!important;
       }
@@ -3259,6 +3262,8 @@ async function addContainerPortModule(parent) {
       const transferred=allForDossier.filter(r=>r.stage==="transferred").length;
       const isPartial=transferred>0&&activeList.length>0;
       const franchise=franchiseInfo(sample.container_company,sample.port_entry_date);
+      const portDaysValues=activeList.map(r=>dayDiff(dateKey(r.port_entry_date),today())).filter(v=>v!==null&&Number.isFinite(v));
+      const dossierPortDays=portDaysValues.length?Math.max(0,...portDaysValues):null;
       const tr=document.createElement("tr");
       const dossierCell=document.createElement("td");
       // Afficher/masquer les conteneurs à la demande avec le bouton + / −.
@@ -3274,6 +3279,12 @@ async function addContainerPortModule(parent) {
       const manifestPalletsRecord=allForDossier.find(r=>r.pallets_count!==null&&r.pallets_count!==undefined&&String(r.pallets_count).trim()!=="");
       const totalColis=manifestPalletsRecord?Number(manifestPalletsRecord.pallets_count)||0:0;
       [sample.container_company||"—",total,totalColis,sample.consignee||"—",sample.port_entry_date||"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});
+      const portDaysTd=document.createElement("td");
+      portDaysTd.className="port-days-at-port";
+      portDaysTd.textContent=dossierPortDays===null?"—":`${dossierPortDays} jour(s)`;
+      portDaysTd.style.fontWeight="850";
+      portDaysTd.style.color=dossierPortDays===null?"#64748b":dossierPortDays>=20?"#b42318":dossierPortDays>=10?"#b7791f":"#087b61";
+      tr.appendChild(portDaysTd);
       const franchiseTd=document.createElement("td");franchiseTd.className="port-franchise";franchiseTd.textContent=franchise.label;
       franchiseTd.style.color=franchise.remaining===null?"#64748b":franchise.remaining<0?"#b42318":franchise.remaining===0?"#b7791f":"#087b61";tr.appendChild(franchiseTd);
       const stateTd=document.createElement("td"),state=document.createElement("span");state.className="port-status "+(isPartial?"partiel":"au-port");state.textContent=isPartial?`Partiel (${transferred}/${total} au parc)`:"Au port";stateTd.appendChild(state);tr.appendChild(stateTd);
@@ -3293,16 +3304,21 @@ async function addContainerPortModule(parent) {
         expandBtn.textContent=(sample.dossier_number||"Sans dossier")+(willOpen?" −":" +");
         expandBtn.title=willOpen?"Masquer les conteneurs du dossier":"Afficher les conteneurs du dossier";
       });
-      const detailTd=document.createElement("td");detailTd.colSpan=9;
+      const detailTd=document.createElement("td");detailTd.colSpan=10;
       const detailBox=document.createElement("div");detailBox.className="port-dossier-detail-box";
       const detailTitle=document.createElement("div");detailTitle.className="port-dossier-detail-title";detailTitle.textContent="Détail des conteneurs du dossier "+(sample.dossier_number||"Sans dossier");detailBox.appendChild(detailTitle);
       const detailTable=document.createElement("table");detailTable.className="port-dossier-detail-table";
-      const detailHead=document.createElement("thead");detailHead.innerHTML="<tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Franchise restante</th><th>N° de titre de transport</th><th>Action</th></tr>";detailTable.appendChild(detailHead);
+      const detailHead=document.createElement("thead");detailHead.innerHTML="<tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Jours au port</th><th>Franchise restante</th><th>N° de titre de transport</th><th>Action</th></tr>";detailTable.appendChild(detailHead);
       const detailBody=document.createElement("tbody");
       allForDossier.forEach(r=>{
         const row=document.createElement("tr");
         const vals=[r.container_number||"—",r.container_company||"—",r.container_type? r.container_type+" pieds":"—"];
         vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);row.appendChild(td);});
+        const containerPortDays=dayDiff(dateKey(r.port_entry_date),today());
+        const containerDaysTd=document.createElement("td");
+        containerDaysTd.textContent=containerPortDays===null?"—":`${Math.max(0,containerPortDays)} jour(s)`;
+        containerDaysTd.style.fontWeight="800";
+        row.appendChild(containerDaysTd);
         const fr=franchiseInfo(r.container_company,r.port_entry_date);const frTd=document.createElement("td");frTd.className="port-franchise";frTd.textContent=fr.label;frTd.style.color=fr.remaining===null?"#64748b":fr.remaining<0?"#b42318":fr.remaining===0?"#b7791f":"#087b61";row.appendChild(frTd);
         const titleTd=document.createElement("td");titleTd.textContent=r.transport_title||sample.transport_title||"—";row.appendChild(titleTd);
         const actionTd=document.createElement("td");
@@ -3478,18 +3494,18 @@ async function addContainerPortModule(parent) {
       };
       const dossiers=workbook.addWorksheet("Dossiers",{views:[{state:"frozen",ySplit:4}]});
       addBrand(dossiers,8);
-      dossiers.addRow([]);dossiers.addRow(["N° DOSSIER MADE","COMPAGNIE / TRANSPORTEUR","CLIENT / DESTINATAIRE","DATE ESCALE","TOTAL AU PORT","FRANCHISE RESTANTE","N° TITRE DE TRANSPORT","ÉTAT","CONTENEURS DU DOSSIER"]);
+      dossiers.addRow([]);dossiers.addRow(["N° DOSSIER MADE","COMPAGNIE / TRANSPORTEUR","CLIENT / DESTINATAIRE","DATE ENTRÉE AU PORT","JOURS AU PORT","TOTAL AU PORT","FRANCHISE RESTANTE","N° TITRE DE TRANSPORT","ÉTAT","CONTENEURS DU DOSSIER"]);
       const header=dossiers.getRow(5);header.height=38;header.eachCell(c=>excelCellStyle(c,{bold:true,color:"FFFFFF",fill:"17466F",align:"center",size:10}));
       [...grouped.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([key,list])=>{
         const sample=list[0],fr=franchiseInfo(sample.container_company,sample.port_entry_date);
         const all=records.filter(r=>dossierKey(r)===key),transferred=all.filter(r=>r.stage==="transferred").length;
         const containerNumbers=all.map(r=>String(r.container_number||"").trim()).filter(Boolean).sort().join("\\n");
-        const row=dossiers.addRow([sample.dossier_number||"Sans dossier",sample.container_company||"",sample.consignee||"",sample.port_entry_date||"",list.length,fr.label,sample.transport_title||"",transferred?"Partiel":"Au port",containerNumbers||"—"]);
+        const dossierPortDays=list.map(r=>dayDiff(dateKey(r.port_entry_date),today())).filter(v=>v!==null&&Number.isFinite(v)); const maxPortDays=dossierPortDays.length?Math.max(0,...dossierPortDays):null; const row=dossiers.addRow([sample.dossier_number||"Sans dossier",sample.container_company||"",sample.consignee||"",sample.port_entry_date||"",maxPortDays===null?"—":maxPortDays,list.length,fr.label,sample.transport_title||"",transferred?"Partiel":"Au port",containerNumbers||"—"]);
         row.eachCell(c=>excelCellStyle(c,{fill:row.number%2?"F4F8FC":"FFFFFF",size:10}));
         row.height=Math.max(28,Math.min(90,18*Math.max(1,containerNumbers.split("\\n").length)));
         row.getCell(9).alignment={vertical:"middle",horizontal:"left",wrapText:true};
       });
-      dossiers.columns=[{width:21},{width:25},{width:34},{width:16},{width:15},{width:24},{width:25},{width:16},{width:25}];
+      dossiers.columns=[{width:21},{width:25},{width:34},{width:18},{width:14},{width:15},{width:24},{width:25},{width:16},{width:25}];
       dossiers.autoFilter={from:{row:5,column:1},to:{row:5,column:9}};
       const detail=workbook.addWorksheet("Conteneurs",{views:[{state:"frozen",ySplit:4}]});
       addBrand(detail,10);detail.addRow([]);detail.addRow(["N° DOSSIER MADE","N° CONTENEUR","COMPAGNIE","TYPE","DATE PRÉAVIS","ENTRÉE AU PORT","FRANCHISE RESTANTE","N° TITRE DE TRANSPORT","CLIENT / DESTINATAIRE","STATUT"]);
@@ -4925,8 +4941,10 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
   #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(1)::before { content: "CONTENEUR"; }
   #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(2)::before { content: "COMPAGNIE"; }
   #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(3)::before { content: "TYPE"; }
-  #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(4)::before { content: "FRANCHISE RESTANTE"; }
-  #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(5)::before { content: "TITRE DE TRANSPORT"; }
+  #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(4)::before { content: "JOURS AU PORT"; }
+  #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(5)::before { content: "FRANCHISE RESTANTE"; }
+  #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(6)::before { content: "TITRE DE TRANSPORT"; }
+  #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(7)::before { content: "ACTION"; }
   #containerPortManagementView .port-dossier-detail-table tbody td:nth-child(6) {
     grid-column: 1 / -1 !important;
     border-bottom: 0 !important;
@@ -4940,6 +4958,16 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
   }
 }
 
+
+/* Jours au port — widths after adding the 10th summary column */
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(7),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(7){width:105px!important;min-width:105px!important;text-align:center!important}
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(8),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(8){width:155px!important;min-width:155px!important}
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(9),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(9){width:125px!important;min-width:125px!important}
+#containerPortManagementView table:has(tbody#portActiveRows) th:nth-child(10),
+#containerPortManagementView table:has(tbody#portActiveRows) td:nth-child(10){width:260px!important;min-width:260px!important;white-space:normal!important}
 </style>
 
 <style id="ipsen-mobile-cards-overflow-final-fix">
