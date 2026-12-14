@@ -1341,8 +1341,19 @@ async function loadPortal(user, profile) {
       stockView?.classList.toggle("hide",!showStock);
       panel.querySelector("#interiorStockManagementView")?.classList.toggle("hide",!showInterior);
       containersView?.classList.toggle("hide",!(showContainers||showBons));
-       panel.querySelector("#containerPortManagementView")?.classList.toggle("hide",!(showPort||showTransit));
-      panel.querySelector("#transitContainersSection")?.classList.toggle("hide",!showTransit);
+       const portManagementView=panel.querySelector("#containerPortManagementView");
+      portManagementView?.classList.toggle("hide",!(showPort||showTransit));
+      const transitPanel=panel.querySelector("#transitContainersSection");
+      transitPanel?.classList.toggle("hide",!showTransit);
+      // En mode Transit, afficher uniquement le bloc de validation des transferts.
+      // Les statistiques, l'ajout/import et la liste « Au port » restent dans leur écran dédié.
+      if(portManagementView){
+        [...portManagementView.children].forEach(child=>{
+          if(showTransit) child.classList.toggle("hide",child!==transitPanel);
+          else if(showPort && child===transitPanel) child.classList.add("hide");
+          else if(showPort) child.classList.remove("hide");
+        });
+      }
       panel.querySelector("#containerTrackingDashboard")?.classList.toggle("hide",!showTracking);
       panel.querySelector("#vacantLocationsDashboard")?.classList.toggle("hide",!showVacant);
       containersView?.querySelector("#containerMainContent")?.classList.toggle("hide",!showContainers);
