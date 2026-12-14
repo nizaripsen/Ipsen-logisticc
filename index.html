@@ -2737,7 +2737,6 @@ async function addContainerPortModule(parent) {
     <section id="transitContainersSection" style="background:#fff7ed;border:1px solid #fed7aa;border-radius:16px;padding:18px;margin:16px 0">
       <h3 style="margin-top:0">🚛 Conteneurs en transit vers IPSEN <span id="transitSectionCount" style="display:inline-block;background:#dc2626;color:#fff;border-radius:20px;padding:3px 10px;font-size:14px">0</span></h3>
       <p>Ces conteneurs ont quitté la liste « Au port ». Saisissez le matricule du camion et confirmez les dégâts à l’entrée pour les faire apparaître dans « État des conteneurs au parc ».</p>
-      <div class="table-wrap"><table><thead><tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Dossier MADE</th><th>Action</th></tr></thead><tbody id="transitContainerRows"><tr><td colspan="5">Chargement…</td></tr></tbody></table></div>
       <div id="transitMobileCards" class="transit-mobile-cards" aria-live="polite"></div>
       <p id="transitMsg" role="status" aria-live="polite"></p>
     </section>
@@ -3223,7 +3222,8 @@ async function addContainerPortModule(parent) {
     const transitBadge=document.querySelector("#transitContainersBadge");
     if(transitBadge){transitBadge.textContent=String(inTransit.length);transitBadge.style.display=inTransit.length?"inline-block":"none";}
     el("transitSectionCount").textContent=String(inTransit.length);
-    const transitRows=el("transitContainerRows");transitRows.replaceChildren();
+    const transitRows=el("transitContainerRows");
+    if(transitRows) transitRows.replaceChildren();
     const mobileCards=el("transitMobileCards");
     if(mobileCards) mobileCards.replaceChildren();
     inTransit.forEach(r=>{
@@ -3256,9 +3256,9 @@ async function addContainerPortModule(parent) {
       const confirmBtn=document.createElement("button");confirmBtn.type="button";confirmBtn.className="btn-green";confirmBtn.textContent="Confirmer l’entrée au parc";confirmBtn.addEventListener("click",()=>confirmParkEntry(r,confirmBtn));action.appendChild(confirmBtn);
       const backBtn=document.createElement("button");backBtn.type="button";backBtn.className="btn-light";backBtn.textContent="Retour au port";backBtn.addEventListener("click",()=>returnToPort(r,backBtn));action.appendChild(backBtn);
       tr.appendChild(action);
-      transitRows.appendChild(tr);
+      if(transitRows) transitRows.appendChild(tr);
 
-      // Carte mobile indépendante du tableau desktop pour éviter tout débordement horizontal.
+      // Carte conservée pour l'affichage des conteneurs en transit.
       if(mobileCards){
         const card=document.createElement("article");
         card.className="transit-mobile-card";
