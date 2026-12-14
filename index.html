@@ -743,7 +743,7 @@ function wrapEscaleActions(actionCell, menuLabel = "⚙ Actions") {
 function makePanel(title, admin, staff=false) {
   const panel=document.createElement("section");panel.className="card";panel.style.marginTop="20px";
   panel.innerHTML=`<div class="toolbar"><div><h1>${title}</h1><p>Tableau de bord logistique IPSEN</p></div><div class="toolbar-actions">${admin?'<button id="newEscaleBtn" type="button">＋ Nouvelle escale</button><button id="importExcelBtn" type="button" class="btn-green">📥 Importer depuis Excel</button><button id="manageAccountsBtn" type="button" class="btn-amber">👤 Créer un compte</button><button id="managePasswordsBtn" type="button" class="btn-light">🔑 Gérer les mots de passe</button>':''}<button id="logout" class="btn-light" type="button">Se déconnecter</button></div></div>
-  ${(admin||staff)?`<nav id="adminSectionsNav" aria-label="Sections de gestion" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:24px 0 26px"><button type="button" id="showStockSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📦<br>État de stock extérieur</button><button type="button" id="showInteriorStockSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🏬<br>État de stock intérieur</button><button type="button" id="showContainersSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🚛<br>État des conteneurs au parc</button>${admin?'<button type="button" id="showPortContainersSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">⚓<br>Conteneurs au port</button><button type="button" id="showTransitContainersSection" class="section-nav-button btn-light" aria-label="Conteneurs en transit vers IPSEN" aria-pressed="false" style="position:relative;min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🚛<span id="transitContainersBadge" style="display:none;position:absolute;top:8px;right:10px;min-width:26px;height:26px;padding:0 7px;border-radius:20px;background:#dc2626;color:#fff;font-size:14px;font-weight:900;line-height:26px;text-align:center">0</span><br>En transit vers IPSEN</button>':''}${admin?'<button type="button" id="showTrackingDashboard" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🌍<br>Container Tracking</button><button type="button" id="showVacantLocationsSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📍<br>Espaces libres</button>':''}<button type="button" id="showReturnBonsSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📄<br>Suivi des bons de restitution</button><button type="button" id="showSubcontractorPointageSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🕒<br>Pointage sous-traitance</button><button type="button" id="showExitRequestsSection" class="section-nav-button btn-light" aria-label="Demandes de sortie" title="Demandes de sortie" aria-pressed="false" style="position:relative;min-height:72px;padding:14px 18px;font-size:28px;border-radius:16px;align-self:center">🔔<span id="exitRequestsBadge" style="display:none;position:absolute;top:5px;right:8px;min-width:23px;height:23px;padding:0 6px;border-radius:20px;background:#dc2626;color:white;font-size:13px;font-weight:800;line-height:23px;text-align:center">0</span><span style="display:block;font-size:13px;margin-top:5px">Demandes</span></button><button type="button" id="showInventoryReminderSection" class="section-nav-button btn-light" aria-label="Rappels inventaire" title="Rappels inventaire" aria-pressed="false" style="position:relative;min-height:72px;padding:14px 18px;font-size:28px;border-radius:16px;align-self:center">📦<span id="inventoryReminderBadge" style="display:none;position:absolute;top:5px;right:8px;min-width:23px;height:23px;padding:0 6px;border-radius:20px;background:#dc2626;color:white;font-size:13px;font-weight:800;line-height:23px;text-align:center">0</span><span style="display:block;font-size:13px;margin-top:5px">Inventaire</span></button></nav>`:''}
+  ${(admin||staff)?`<nav id="adminSectionsNav" aria-label="Sections de gestion" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:24px 0 26px"><button type="button" id="showStockSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📦<br>État de stock extérieur</button><button type="button" id="showInteriorStockSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🏬<br>État de stock intérieur</button><button type="button" id="showContainersSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🚛<br>État des conteneurs au parc</button>${admin?'<button type="button" id="showPortContainersSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">⚓<br>Conteneurs au port</button><button type="button" id="showTransitContainersSection" class="section-nav-button btn-light" aria-label="Conteneurs en transit vers IPSEN" aria-pressed="false" style="position:relative;min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🚛<span id="transitContainersBadge" style="display:none;position:absolute;top:8px;right:10px;min-width:26px;height:26px;padding:0 7px;border-radius:20px;background:#dc2626;color:#fff;font-size:14px;font-weight:900;line-height:26px;text-align:center">0</span><br>En transit vers IPSEN</button>':''}${admin?'<button type="button" id="showVacantLocationsSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📍<br>Espaces libres</button>':''}<button type="button" id="showReturnBonsSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📄<br>Suivi des bons de restitution</button><button type="button" id="showSubcontractorPointageSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🕒<br>Pointage sous-traitance</button><button type="button" id="showExitRequestsSection" class="section-nav-button btn-light" aria-label="Demandes de sortie" title="Demandes de sortie" aria-pressed="false" style="position:relative;min-height:72px;padding:14px 18px;font-size:28px;border-radius:16px;align-self:center">🔔<span id="exitRequestsBadge" style="display:none;position:absolute;top:5px;right:8px;min-width:23px;height:23px;padding:0 6px;border-radius:20px;background:#dc2626;color:white;font-size:13px;font-weight:800;line-height:23px;text-align:center">0</span><span style="display:block;font-size:13px;margin-top:5px">Demandes</span></button><button type="button" id="showInventoryReminderSection" class="section-nav-button btn-light" aria-label="Rappels inventaire" title="Rappels inventaire" aria-pressed="false" style="position:relative;min-height:72px;padding:14px 18px;font-size:28px;border-radius:16px;align-self:center">📦<span id="inventoryReminderBadge" style="display:none;position:absolute;top:5px;right:8px;min-width:23px;height:23px;padding:0 6px;border-radius:20px;background:#dc2626;color:white;font-size:13px;font-weight:800;line-height:23px;text-align:center">0</span><span style="display:block;font-size:13px;margin-top:5px">Inventaire</span></button></nav>`:''}
   <div id="stockManagementView" class="${admin?'hide':''}">
   <div id="stats" class="stats-grid"><div class="stat">Chargement des indicateurs…</div></div>
   ${admin?`<section id="importExcelPanel" class="hide" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:18px;border-radius:14px;margin:18px 0"><h3>📥 Importer les escales depuis Excel</h3><p>Colonnes reconnues : Client, ESC, RUB, Date d'entrée, Nombre de colis, Poids brut (kg). Le nom du client dans Excel est facultatif si vous choisissez un client par défaut ci-dessous.</p><label for="importDefaultClient">Client par défaut (si le fichier ne contient pas le client)</label><select id="importDefaultClient"><option value="">Choisir un client par défaut</option></select><label for="importExcelFile">Fichier Excel (.xlsx, .xls) ou CSV</label><input id="importExcelFile" type="file" accept=".xlsx,.xls,.csv" /><div class="form-actions"><button id="previewExcelBtn" type="button">Vérifier le fichier</button><button id="runExcelImportBtn" type="button" class="btn-green" disabled>Importer les escales valides</button><button id="cancelExcelImportBtn" type="button" class="btn-light">Fermer</button></div><p id="importExcelMsg" role="status"></p><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Ligne Excel</th><th>Client</th><th>ESC</th><th>RUB</th><th>Date entrée</th><th>Colis</th><th>Poids brut</th><th>Résultat</th></tr></thead><tbody id="importExcelRows"><tr><td colspan="8">Choisissez un fichier puis cliquez sur « Vérifier le fichier ».</td></tr></tbody></table></div></section>`:''}
@@ -2272,6 +2272,12 @@ async function addContainerPortModule(parent) {
     <div class="table-wrap"><table><thead><tr><th>Compagnie</th><th>Total préavis</th><th>Entrés IPSEN</th><th>En attente</th><th>≤ 3 jours</th><th>> 3 jours</th><th>Délai moyen</th><th>Respect objectif</th></tr></thead><tbody id="portPerformanceRows"><tr><td colspan="8">Chargement…</td></tr></tbody></table></div>
     <h3>Dossiers actuellement au port</h3>
     <p>Vue regroupée par dossier MADE : nombre total de conteneurs, client, date d’escale et franchise restante. Un dossier devient « Partiel » dès qu’un conteneur est transféré au parc IPSEN.</p>
+    <div class="filters" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:end">
+      <div><label for="portExportFrom">Date d’entrée au port — du</label><input id="portExportFrom" type="date"></div>
+      <div><label for="portExportTo">Au</label><input id="portExportTo" type="date"></div>
+      <div><button id="portExportExcel" type="button" class="btn-green" style="min-height:46px;width:100%">📊 Exporter les conteneurs au port (Excel)</button></div>
+    </div>
+    <p id="portExportMsg" role="status" aria-live="polite"></p>
     <div class="table-wrap"><table><thead><tr><th>N° Dossier MADE</th><th>Compagnie / Transporteur</th><th>Total cadres</th><th>Client / Destinataire</th><th>Date escale</th><th>Franchise restante</th><th>État du dossier</th><th>Conteneurs encore au port / Actions</th></tr></thead><tbody id="portActiveRows"></tbody></table></div>
     <h3>Historique complet des conteneurs au port</h3>
     <p>Les enregistrements transférés restent conservés ici. Le transfert ne supprime jamais l'historique du port.</p>
@@ -2292,9 +2298,9 @@ async function addContainerPortModule(parent) {
     #containerPortManagementView label{font-size:14px;font-weight:750;color:#294966;margin-bottom:7px;display:block}
     #containerPortManagementView input,#containerPortManagementView select{font-size:15px;min-height:44px;border:1px solid #cbd9e7;border-radius:10px;padding:9px 12px;max-width:100%;box-sizing:border-box}
     #containerPortManagementView .table-wrap{border:1px solid #d9e5ef;border-radius:14px;overflow:auto;margin:12px 0 22px;background:#fff;box-shadow:0 4px 14px rgba(20,55,90,.045)}
-    #containerPortManagementView table{width:100%;border-collapse:separate;border-spacing:0;min-width:850px;font-size:14px}
-    #containerPortManagementView th{position:sticky;top:0;background:#eaf2fb;color:#17466f;font-size:12px;font-weight:850;letter-spacing:.45px;text-transform:uppercase;padding:14px 12px;white-space:nowrap;border-bottom:1px solid #d3e1ee}
-    #containerPortManagementView td{padding:14px 12px;font-size:14px;line-height:1.45;border-bottom:1px solid #e8eef4;color:#29445d;vertical-align:middle}
+    #containerPortManagementView table{width:100%;border-collapse:separate;border-spacing:0;min-width:850px;font-size:16px}
+    #containerPortManagementView th{position:sticky;top:0;background:#eaf2fb;color:#17466f;font-size:14px;font-weight:850;letter-spacing:.45px;text-transform:uppercase;padding:14px 12px;white-space:nowrap;border-bottom:1px solid #d3e1ee}
+    #containerPortManagementView td{padding:16px 13px;font-size:16px;line-height:1.5;border-bottom:1px solid #e8eef4;color:#29445d;vertical-align:middle}
     #containerPortManagementView tbody tr:nth-child(even){background:#f8fbfe}
     #containerPortManagementView tbody tr:hover{background:#eff7ff}
     #containerPortManagementView #portActiveRows td:first-child{font-weight:850;color:#123b63;letter-spacing:.2px}
@@ -2308,17 +2314,17 @@ async function addContainerPortModule(parent) {
     #containerPortManagementView #portActiveRows .port-dossier-detail-title{font-weight:850;color:#123b63;margin-bottom:10px}
     #containerPortManagementView #portActiveRows .port-dossier-detail-table{min-width:900px;background:#fff;border:1px solid #d9e5ef;border-radius:10px;overflow:hidden}
     #containerPortManagementView #portActiveRows .port-dossier-detail-table th{position:static}
-    #containerPortManagementView #portActiveRows .port-dossier-detail-table td{font-size:13px;padding:10px}
+    #containerPortManagementView #portActiveRows .port-dossier-detail-table td{font-size:15px;padding:12px}
     #containerPortManagementView #portActiveRows .port-group-number{display:block;font-weight:850;color:#123b63;margin:3px 0}
     #containerPortManagementView #portActiveRows .port-group-actions{display:flex;flex-wrap:wrap;gap:7px;min-width:220px}
-    #containerPortManagementView #portActiveRows .port-group-actions button{font-size:12px;min-height:34px;padding:7px 10px}
+    #containerPortManagementView #portActiveRows .port-group-actions button{font-size:14px;min-height:34px;padding:7px 10px}
     #containerPortManagementView #portActiveRows .port-franchise{font-weight:900;font-size:16px;white-space:nowrap}
     #containerPortManagementView #portActiveRows .port-status{display:inline-block;padding:5px 10px;border-radius:20px;font-weight:850;white-space:nowrap}
     #containerPortManagementView #portActiveRows .port-status.au-port{background:#fff4d6;color:#8a5700}
     #containerPortManagementView #portActiveRows .port-status.partiel{background:#e8f1ff;color:#1556a0}
     #containerPortManagementView #portActiveRows td:nth-child(2){font-weight:750;color:#087b61}
     #containerPortManagementView #portActiveRows td:last-child{min-width:150px}
-    #containerPortManagementView #portActiveRows button{font-size:13px;font-weight:800;border-radius:10px;padding:10px 13px;min-height:40px;white-space:nowrap}
+    #containerPortManagementView #portActiveRows button{font-size:15px;font-weight:800;border-radius:10px;padding:10px 13px;min-height:40px;white-space:nowrap}
     #containerPortManagementView #portActiveRows button.port-delete-btn{background:#fff1f0!important;color:#b42318!important;border:1px solid #f4b8b3!important;box-shadow:none}
     #containerPortManagementView #portActiveRows button.port-delete-btn:hover{background:#fee4e2!important}
     #containerPortManagementView button:disabled{opacity:.55;cursor:wait}
@@ -2338,7 +2344,7 @@ async function addContainerPortModule(parent) {
   };
   const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Tunis",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   const safeText=v=>String(v??"—");
-  const franchiseDays=company=>["AKKON","CTN"].includes(String(company||"").trim().toUpperCase())?21:12;
+  const franchiseDays=company=>["AKKON","CTN"].includes(String(company||"").trim().toUpperCase())?25:12;
   const franchiseInfo=(company,arrival)=>{
     if(!arrival)return {remaining:null,label:"Date escale manquante"};
     const elapsed=Math.max(0,dayDiff(arrival,today())??0),remaining=franchiseDays(company)-elapsed;
@@ -2584,6 +2590,68 @@ async function addContainerPortModule(parent) {
     finally{btn.disabled=false;}
   });
   ["portDashFrom","portDashTo","portDashCompany","portHistorySearch","portHistoryStatus"].forEach(id=>el(id).addEventListener(id==="portHistorySearch"?"input":"change",render));
+  async function loadExcelJS(){
+    if(window.ExcelJS)return window.ExcelJS;
+    await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";script.onload=resolve;script.onerror=()=>reject(new Error("Impossible de charger le module Excel. Vérifiez votre connexion Internet."));document.head.appendChild(script);});
+    if(!window.ExcelJS)throw new Error("Le module Excel n’a pas été initialisé.");
+    return window.ExcelJS;
+  }
+  async function imageAsBase64(url){
+    try{const response=await fetch(url);if(!response.ok)throw new Error("logo");const blob=await response.blob();return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(blob);});}catch(e){return null;}
+  }
+  function excelCellStyle(cell,{bold=false,color="17324D",fill=null,size=10,align="left"}={}){
+    cell.font={name:"Arial",size,bold,color:{argb:"FF"+color}};
+    cell.alignment={vertical:"middle",horizontal:align,wrapText:true};
+    if(fill)cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF"+fill}};
+    cell.border={bottom:{style:"thin",color:{argb:"FFDCE6F0"}}};
+  }
+  async function exportPortExcel(){
+    const button=el("portExportExcel"),msg=el("portExportMsg");
+    const from=el("portExportFrom").value,to=el("portExportTo").value;
+    if(from&&to&&from>to){msg.textContent="La date de début doit précéder la date de fin.";return;}
+    const selected=records.filter(r=>r.stage==="at_port"&&(!from||dateKey(r.port_entry_date)>=from)&&(!to||dateKey(r.port_entry_date)<=to));
+    if(!selected.length){msg.textContent="Aucun conteneur actuellement au port pour cette période.";return;}
+    button.disabled=true;const old=button.textContent;button.textContent="Préparation du fichier…";msg.textContent="Création du fichier Excel IPSEN LOGISTICS…";
+    try{
+      const ExcelJS=await loadExcelJS(),workbook=new ExcelJS.Workbook();
+      workbook.creator="IPSEN LOGISTICS";workbook.subject="Conteneurs actuellement au port";workbook.title="État des conteneurs au port — IPSEN LOGISTICS";workbook.created=new Date();
+      const grouped=new Map();
+      selected.forEach(r=>{const key=dossierKey(r);if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(r);});
+      const logo=await imageAsBase64(new URL("images.png",document.baseURI).href);
+      const addBrand=(ws,lastCol)=>{
+        ws.mergeCells(1,1,1,lastCol);const c=ws.getCell(1,1);c.value="IPSEN LOGISTICS";c.font={name:"Arial",size:20,bold:true,color:{argb:"FFFFFFFF"}};c.alignment={vertical:"middle",horizontal:"center"};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF087F63"}};ws.getRow(1).height=34;
+        ws.mergeCells(2,1,2,lastCol);const sub=ws.getCell(2,1);sub.value="ÉTAT DES CONTENEURS AU PORT";sub.font={name:"Arial",size:13,bold:true,color:{argb:"FF17466F"}};sub.alignment={horizontal:"center"};ws.getRow(2).height=24;
+        ws.mergeCells(3,1,3,lastCol);const period=ws.getCell(3,1);period.value=`Période d’entrée au port : ${from||"Toutes dates"} → ${to||"Toutes dates"}    |    Exporté le : ${new Date().toLocaleString("fr-FR")}`;period.font={name:"Arial",size:10,italic:true,color:{argb:"FF52677D"}};period.alignment={horizontal:"center"};ws.getRow(3).height=22;
+        if(logo){const id=workbook.addImage({base64:"data:image/png;base64,"+logo,extension:"png"});ws.addImage(id,{tl:{col:0,row:0},br:{col:0.9,row:2.8},editAs:"oneCell"});}
+      };
+      const dossiers=workbook.addWorksheet("Dossiers",{views:[{state:"frozen",ySplit:4}]});
+      addBrand(dossiers,8);
+      dossiers.addRow([]);dossiers.addRow(["N° DOSSIER MADE","COMPAGNIE / TRANSPORTEUR","CLIENT / DESTINATAIRE","DATE ESCALE","TOTAL AU PORT","FRANCHISE RESTANTE","N° TITRE DE TRANSPORT","ÉTAT"]);
+      const header=dossiers.getRow(5);header.height=34;header.eachCell(c=>excelCellStyle(c,{bold:true,color:"FFFFFF",fill:"17466F",align:"center"}));
+      [...grouped.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([key,list])=>{
+        const sample=list[0],fr=franchiseInfo(sample.container_company,sample.port_entry_date);
+        const all=records.filter(r=>dossierKey(r)===key),transferred=all.filter(r=>r.stage==="transferred").length;
+        const row=dossiers.addRow([sample.dossier_number||"Sans dossier",sample.container_company||"",sample.consignee||"",sample.port_entry_date||"",list.length,fr.label,sample.transport_title||"",transferred?"Partiel":"Au port"]);
+        row.eachCell(c=>excelCellStyle(c,{fill:row.number%2?"F4F8FC":"FFFFFF"}));row.height=25;
+      });
+      dossiers.columns=[{width:20},{width:24},{width:34},{width:16},{width:15},{width:24},{width:25},{width:16}];
+      dossiers.autoFilter={from:{row:5,column:1},to:{row:5,column:8}};
+      const detail=workbook.addWorksheet("Conteneurs",{views:[{state:"frozen",ySplit:4}]});
+      addBrand(detail,10);detail.addRow([]);detail.addRow(["N° DOSSIER MADE","N° CONTENEUR","COMPAGNIE","TYPE","DATE PRÉAVIS","ENTRÉE AU PORT","FRANCHISE RESTANTE","N° TITRE DE TRANSPORT","CLIENT / DESTINATAIRE","STATUT"]);
+      const dh=detail.getRow(5);dh.height=36;dh.eachCell(c=>excelCellStyle(c,{bold:true,color:"FFFFFF",fill:"17466F",align:"center"}));
+      [...selected].sort((a,b)=>dossierKey(a).localeCompare(dossierKey(b))||String(a.container_number).localeCompare(String(b.container_number))).forEach(r=>{
+        const fr=franchiseInfo(r.container_company,r.port_entry_date);
+        const row=detail.addRow([r.dossier_number||"Sans dossier",r.container_number||"",r.container_company||"",r.container_type?(String(r.container_type)+" pieds"):"",r.preavis_date||"",r.port_entry_date||"",fr.label,r.transport_title||"",r.consignee||"","Au port"]);
+        row.eachCell(c=>excelCellStyle(c,{fill:row.number%2?"F4F8FC":"FFFFFF"}));row.height=24;
+      });
+      detail.columns=[{width:20},{width:18},{width:22},{width:13},{width:16},{width:16},{width:24},{width:25},{width:34},{width:14}];detail.autoFilter={from:{row:5,column:1},to:{row:5,column:10}};
+      const buffer=await workbook.xlsx.writeBuffer(),blob=new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+      const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`IPSEN_Conteneurs_Au_Port_${from||"debut"}_${to||"fin"}.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+      msg.textContent=`Export terminé : ${selected.length} conteneur(s), ${grouped.size} dossier(s).`;
+    }catch(error){msg.textContent="Export impossible : "+(error?.message||error);}
+    finally{button.disabled=false;button.textContent=old;}
+  }
+  el("portExportExcel").addEventListener("click",exportPortExcel);
   let importRows=[];
   const ocrMessage=msg=>{el("portOcrMsg").textContent=msg;};
   function normalizeDateToken(v){
