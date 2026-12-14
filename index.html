@@ -3455,8 +3455,8 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     const values=[...new Set(movements.map(m=>String(m.dossier_number||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr",{numeric:true}));
     list.replaceChildren(...values.map(value=>{const option=document.createElement("option");option.value=value;return option;}));
   }
-  function printDossierSheet(){
-    const value=el("cDossierLookup")?.value.trim();
+  function printDossierSheet(valueOverride){
+    const value=String(valueOverride ?? el("cDossierLookup")?.value ?? "").trim();
     if(!value){alert("Choisissez ou saisissez un numéro de dossier.");el("cDossierLookup")?.focus();return;}
     const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
     const list=movements.filter(m=>norm(m.dossier_number)===norm(value)).sort((a,b)=>new Date(a.entry_at||0)-new Date(b.entry_at||0));
@@ -3532,7 +3532,23 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
         ["Matricule entrée",x.truck_registration||"—"], ["Matricule sortie",x.exit_truck_registration|| (x.exit_at?"Non renseigné":"—")],
         ["Entrée",formatDate(x.entry_at)], ["Sortie",formatDate(x.exit_at)], ["Durée",duration(x.entry_at,x.exit_at)], ["Statut",x.exit_at?"Sorti":"Dans le parc"]
       ];
-      vals.forEach(([label,value])=>{const td=cell(value);td.dataset.label=label;tr.appendChild(td);});
+      vals.forEach(([label,value])=>{
+        const td=document.createElement("td"); td.dataset.label=label;
+        if(label==="N° dossier" && x.dossier_number){
+          const dossierLink=document.createElement("button");
+          dossierLink.type="button";
+          dossierLink.textContent=String(value);
+          dossierLink.title=`Ouvrir et imprimer la fiche du dossier ${value}`;
+          dossierLink.style.cssText="background:transparent;border:0;padding:0;margin:0;color:#075db5;text-decoration:underline;font:inherit;font-weight:800;cursor:pointer;box-shadow:none;";
+          dossierLink.addEventListener("click",()=>{
+            const lookup=el("cDossierLookup");
+            if(lookup) lookup.value=String(x.dossier_number);
+            printDossierSheet(String(x.dossier_number));
+          });
+          td.appendChild(dossierLink);
+        } else { td.textContent=String(value??""); }
+        tr.appendChild(td);
+      });
       const actionCell=document.createElement("td");
       actionCell.dataset.label="Actions";
       if (readOnly) {
