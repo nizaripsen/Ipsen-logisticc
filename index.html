@@ -824,7 +824,7 @@ function makePanel(title, admin, staff=false) {
   ${admin?`<section id="dailyEscaleReport" style="background:#f8fafc;border:1px solid #cbd5e1;padding:18px;border-radius:14px;margin:18px 0"><h3>📅 État des escales par date</h3><div class="form-actions" style="align-items:end"><div><label for="reportStartDate">Date début</label><input id="reportStartDate" type="date"></div><div><label for="reportEndDate">Date fin</label><input id="reportEndDate" type="date"></div><button id="runDailyReport" type="button" class="btn-green">Rechercher</button><button id="printDailyReport" type="button" class="btn-light">📄 Exporter PDF</button></div><div id="dailyReportResults" aria-live="polite"><p>Choisissez une période puis cliquez sur Rechercher.</p></div></section>`:''}
   ${admin?`<section id="dossierDepottageBox" style="background:#fff7ed;border:1px solid #fed7aa;padding:16px;border-radius:14px;margin:16px 0">
     <h3 style="margin:0 0 8px;color:#9a3412">🚧 Dépotage des dossiers</h3>
-    <p style="margin:0 0 12px;color:#64748b">Recherchez le dossier MADE. Les informations du manifeste seront récupérées automatiquement depuis « Conteneurs au port ».</p>
+    <p style="margin:0 0 12px;color:#64748b">Recherchez le dossier MADE. Les informations disponibles seront récupérées automatiquement ; les champs absents des anciens dossiers resteront à compléter manuellement.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
       <div style="flex:1 1 260px"><label for="dossierDepottageNumber">N° Dossier MADE</label><input id="dossierDepottageNumber" placeholder="Ex. ME26120001" style="margin:0"></div>
       <button id="markDossierDepottage" type="button" class="btn-amber">🔎 Rechercher le dossier</button>
@@ -1251,17 +1251,21 @@ async function loadPortal(user, profile) {
       const matchedClient=clients.find(c=>depottageNorm(c.name)===consigneeKey);
       const options=clients.map(c=>`<option value="${String(c.id).replace(/"/g,"&quot;")}">${String(c.name||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}</option>`).join("");
       const info=(label,value)=>`<div style="padding:10px;background:#fff;border:1px solid #e2e8f0;border-radius:9px"><small style="display:block;color:#64748b;font-weight:700">${label}</small><strong>${String(value??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}</strong></div>`;
+      const missing=(value)=>value===null||value===undefined||String(value).trim()==="";
       let actionHtml="";
       if(allTransferred){
         actionHtml=`<p style="color:#475569;margin:12px 0">Le dossier est arrivé au parc IPSEN. Vous pouvez démarrer le dépotage.</p><button id="startDossierDepottage" type="button" class="btn-amber">🚧 Démarrer le dépotage</button>`;
       }else if(allUnloading){
         const clientSelect=matchedClient?`<input type="hidden" id="depottageClient" value="${String(matchedClient.id).replace(/"/g,"&quot;")}"><div style="padding:10px;background:#ecfdf5;border-radius:9px"><small>Client associé automatiquement</small><strong style="display:block">${String(matchedClient.name).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}</strong></div>`:`<label style="display:block">Client / Destinataire<select id="depottageClient" required style="width:100%"><option value="">Choisir le client…</option>${options}</select></label>`;
-        const colisField=selectedDepottage.pallets!==null?info("Nombre de colis (manifeste)",selectedDepottage.pallets):`<label>Nombre de colis<input id="depottageColis" type="number" min="0" step="1" required placeholder="Nombre de colis"></label>`;
+        const colisField=selectedDepottage.pallets!==null?info("Nombre de colis (manifeste)",selectedDepottage.pallets):`<label>Nombre de colis *<input id="depottageColis" type="number" min="0" step="1" required placeholder="À compléter"></label>`;
+        const companyField=missing(sample.container_company)?`<label>Compagnie / Transporteur<input id="depottageCompany" placeholder="À compléter si connu"></label>`:"";
+        const titleField=missing(sample.transport_title)?`<label>N° titre de transport<input id="depottageTransportTitle" placeholder="À compléter si disponible"></label>`:"";
         actionHtml=`<h4 style="margin:16px 0 8px;color:#9a3412">Terminer le dépotage et créer l’escale</h4>
+          <p style="color:#64748b;font-size:13px">Les informations déjà connues sont préremplies. Complétez uniquement les champs manquants.</p>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">
-            <label>N° ESC *<input id="depottageEsc" required placeholder="Numéro d’escale"></label>
-            <label>Poids brut (kg) *<input id="depottageWeight" type="number" min="0" step="0.01" required placeholder="Poids brut"></label>
-            ${clientSelect}${colisField}
+            <label>N° ESC *<input id="depottageEsc" required placeholder="À compléter"></label>
+            <label>Poids brut (kg) *<input id="depottageWeight" type="number" min="0" step="0.01" required placeholder="À compléter"></label>
+            ${clientSelect}${colisField}${companyField}${titleField}
           </div>
           <p style="font-size:12px;color:#64748b;margin:8px 0">Date d’entrée en stock : aujourd’hui (${todayTunisKey()}). Le dossier MADE, la compagnie, le destinataire et les autres données du manifeste seront liés automatiquement.</p>
           <button id="finishDossierDepottage" type="button" class="btn-green">✓ Terminer et enregistrer l’escale en stock</button>`;
@@ -1281,10 +1285,17 @@ async function loadPortal(user, profile) {
       startBtn?.addEventListener("click",async()=>{
         startBtn.disabled=true;
         try{
-          const ids=rows.map(r=>r.id);
-          const {data,error}=await sb.from("container_port_tracking").update({stage:"depotage_in_progress"}).in("id",ids).eq("stage","transferred").select("id");
-          if(error)throw error;
-          if(!data||data.length!==ids.length)throw new Error("Certains conteneurs n’ont pas pu passer en dépotage. Actualisez et vérifiez leur statut.");
+          const portIds=rows.map(r=>r.id).filter(Boolean);
+          if(portIds.length){
+            const {data,error}=await sb.from("container_port_tracking").update({stage:"depotage_in_progress"}).in("id",portIds).eq("stage","transferred").select("id");
+            if(error)throw error;
+            if(!data||data.length!==portIds.length)throw new Error("Certains conteneurs liés au port n’ont pas pu passer en dépotage. Actualisez et vérifiez leur statut.");
+          }
+          const movementIds=rows.map(r=>r.container_movement_id).filter(Boolean);
+          if(movementIds.length){
+            const {error}=await sb.from("container_movements").update({status:"depotage_in_progress"}).in("id",movementIds).is("exit_at",null);
+            if(error)throw error;
+          }
           rows.forEach(r=>r.stage="depotage_in_progress");
           dossierDepottageMsg.textContent=`Dépotage démarré pour le dossier ${dossier}.`;
           dossierDepottageMsg.style.color="#166534";
@@ -1301,6 +1312,10 @@ async function loadPortal(user, profile) {
         const clientId=dossierDepottageDetails.querySelector("#depottageClient").value;
         const colisInput=dossierDepottageDetails.querySelector("#depottageColis");
         const colis=colisInput?Number(colisInput.value):Number(selectedDepottage.pallets);
+        const companyInput=dossierDepottageDetails.querySelector("#depottageCompany");
+        const titleInput=dossierDepottageDetails.querySelector("#depottageTransportTitle");
+        const company=companyInput?.value.trim()||rows.find(r=>r.container_company)?.container_company||null;
+        const transportTitle=titleInput?.value.trim()||rows.find(r=>r.transport_title)?.transport_title||null;
         if(!esc||!Number.isFinite(weight)||weight<=0||!clientId||!Number.isFinite(colis)||colis<0){
           dossierDepottageMsg.textContent="Complétez le numéro ESC, le poids brut, le client et le nombre de colis si celui-ci manque dans le manifeste.";
           dossierDepottageMsg.style.color="#b91c1c";return;
@@ -1315,12 +1330,26 @@ async function loadPortal(user, profile) {
           if(existing.error)throw existing.error;
           if(existing.data?.length)throw new Error("Une escale est déjà enregistrée pour ce dossier. Vérifiez le stock avant de recommencer.");
           const payload={client_id:clientId,esc,rub:null,date_entree:todayTunisKey(),colis,poids_brut:weight,statut:"En cours",date_sortie:null,num_dossier:dossier};
-          const ids=rows.map(r=>r.id);
-          const updated=await sb.from("container_port_tracking").update({stage:"transferred"}).in("id",ids).eq("stage","depotage_in_progress").select("id");
-          if(updated.error||!updated.data||updated.data.length!==ids.length)throw new Error(updated.error?.message||"Impossible de finaliser le statut du dossier. Actualisez et vérifiez les conteneurs.");
+          const portIds=rows.map(r=>r.id).filter(Boolean);
+          const movementIds=rows.map(r=>r.container_movement_id).filter(Boolean);
+          if(portIds.length){
+            const updatedPort=await sb.from("container_port_tracking").update({stage:"transferred"}).in("id",portIds).eq("stage","depotage_in_progress").select("id");
+            if(updatedPort.error||!updatedPort.data||updatedPort.data.length!==portIds.length)throw new Error(updatedPort.error?.message||"Impossible de finaliser le statut des conteneurs liés au port.");
+          }
+          if(movementIds.length){
+            const movementChanges={status:"depotage_termine"};
+            if(company)movementChanges.container_company=company;
+            if(transportTitle)movementChanges.transport_title=transportTitle;
+            const updatedMovements=await sb.from("container_movements").update(movementChanges).in("id",movementIds).is("exit_at",null);
+            if(updatedMovements.error){
+              if(portIds.length)await sb.from("container_port_tracking").update({stage:"depotage_in_progress"}).in("id",portIds).eq("stage","transferred");
+              throw updatedMovements.error;
+            }
+          }
           const inserted=await sb.from("stock_records").insert(payload).select("id").single();
           if(inserted.error){
-            await sb.from("container_port_tracking").update({stage:"depotage_in_progress"}).in("id",ids).eq("stage","transferred");
+            if(portIds.length)await sb.from("container_port_tracking").update({stage:"depotage_in_progress"}).in("id",portIds).eq("stage","transferred");
+            if(movementIds.length)await sb.from("container_movements").update({status:"depotage_in_progress"}).in("id",movementIds).is("exit_at",null);
             throw inserted.error;
           }
           dossierDepottageMsg.textContent=`Succès : escale ${esc} créée en stock pour le dossier ${dossier}. ${colis} colis · ${weight} kg.`;
@@ -1349,16 +1378,17 @@ async function loadPortal(user, profile) {
         const numbers=[...new Set(parkMovements.map(m=>m.container_number).filter(Boolean))];
         const portResult=await sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,dossier_number,port_origin,transport_title,consignee,pallets_count").in("container_number",numbers).limit(1000);
         if(portResult.error)throw portResult.error;
-        const portByNumber=new Map((portResult.data||[]).map(r=>[String(r.container_number).toUpperCase(),r]));
+        const portByNumber=new Map((portResult.data||[]).map(r=>[String(r.container_number).trim().toUpperCase(),r]));
         const rows=parkMovements.map(m=>{
-          const port=portByNumber.get(String(m.container_number).toUpperCase())||{};
+          const port=portByNumber.get(String(m.container_number||"").trim().toUpperCase())||{};
           return {...port,id:port.id||null,container_movement_id:m.id,container_number:m.container_number,
-            container_company:m.container_company||port.container_company,container_type:m.container_type||port.container_type,
-            dossier_number:m.dossier_number||port.dossier_number,transport_title:m.transport_title||port.transport_title,
+            container_company:m.container_company||port.container_company||null,container_type:m.container_type||port.container_type||null,
+            dossier_number:m.dossier_number||port.dossier_number||dossier,transport_title:m.transport_title||port.transport_title||null,
+            consignee:port.consignee||null,pallets_count:port.pallets_count??null,
+            port_origin:port.port_origin||null,preavis_date:port.preavis_date||null,port_entry_date:port.port_entry_date||null,
             park_entry_at:m.entry_at,truck_registration:m.truck_registration,has_damage:m.has_damage,
-            stage:port.stage||"transferred"};
+            stage:port.stage||((m.status==="depotage_in_progress")?"depotage_in_progress":"transferred")};
         });
-        if(rows.some(r=>!r.id))throw new Error("Un conteneur est présent au parc mais son lien avec le manifeste du port est manquant. Vérifiez son dossier avant le dépotage.");
         const existing=await sb.from("stock_records").select("id,esc,statut").eq("num_dossier",dossier).limit(1);
         if(existing.error)throw existing.error;
         if(existing.data?.length){
