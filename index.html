@@ -1244,7 +1244,7 @@ async function loadPortal(user, profile) {
     if(isAdmin||isStaff){
       const depotageRes=await sb.from("container_movements").select("dossier_number,notes,exit_at").is("exit_at",null);
       if(!depotageRes.error){
-        const active=(depotageRes.data||[]).filter(m=>/\\[\\[IPSEN_DEPOTAGE_EN_COURS\\|[^\\]]+\\]\\]/.test(String(m.notes||"")));
+        const active=(depotageRes.data||[]).filter(m=>/\[\[IPSEN_DEPOTAGE_EN_COURS\|[^\]]+\]\]/.test(String(m.notes||"")));
         const dossierSet=new Set(active.map(m=>String(m.dossier_number||"").trim()).filter(Boolean));
         depotageCount=dossierSet.size+active.filter(m=>!String(m.dossier_number||"").trim()).length;
       }else{
