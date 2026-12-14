@@ -1233,7 +1233,41 @@ async function loadPortal(user, profile) {
   const totalColis = records.reduce((sum,r) => sum + (Number(r.colis)||0), 0);
   const totalWeight = records.reduce((sum,r) => sum + (Number(r.poids_brut)||0), 0);
   stats.innerHTML = `<div class="stat"><div class="stat-label">${isAdmin ? 'Clients' : 'Votre client'}</div><div class="stat-value" style="font-size:${isAdmin?'26px':'18px'}">${isAdmin ? clients.length : (clients[0]?.name || '')}</div></div><div class="stat"><div class="stat-label">Opérations</div><div class="stat-value">${records.length}</div></div><div class="stat"><div class="stat-label">Total colis</div><div class="stat-value">${totalColis.toLocaleString('fr-FR')}</div></div><div class="stat"><div class="stat-label">Poids brut</div><div class="stat-value">${totalWeight.toLocaleString('fr-FR')} kg</div></div>`;
-  const redraw=async()=>{const res=(isAdmin||isStaff)?await sb.from("stock_records").select("id,client_id,esc,rub,date_entree,colis,poids_brut,statut,date_sortie,num_dossier,emplacement,date_inventaire").order("date_entree",{ascending:false}):await sb.from("stock_records").select("id,client_id,esc,rub,date_entree,colis,poids_brut,statut,date_sortie,num_dossier,emplacement,date_inventaire").eq("client_id",profile.client_id).order("date_entree",{ascending:false});if(res.error){alert("Impossible de recharger les escales : "+res.error.message);return;}records=res.data||[];const today=todayTunisKey(),inside=records.filter(r=>!/livr/i.test(r.statut||"")&&!r.date_sortie),todayIn=records.filter(r=>r.date_entree===today),todayOut=records.filter(r=>r.date_sortie===today);stats.innerHTML=`<div class="stat stat-clickable" data-stock-filter="inside" role="button" tabindex="0"><div class="stat-label">Dans le parc</div><div class="stat-value">${inside.length}</div></div><div class="stat stat-clickable" data-stock-filter="todayIn" role="button" tabindex="0"><div class="stat-label">Entrées aujourd'hui</div><div class="stat-value">${todayIn.length}</div></div><div class="stat stat-clickable" data-stock-filter="todayOut" role="button" tabindex="0"><div class="stat-label">Sorties aujourd'hui</div><div class="stat-value">${todayOut.length}</div></div>`;showTable(panel,records,clientNames,isAdmin,redraw,user,isStaff);const stockCards=stats.querySelectorAll("[data-stock-filter]");stockCards.forEach(card=>{const activate=()=>{panel.querySelector("#search").value="";panel.querySelector("#statusFilter").value="";if(panel.querySelector("#clientFilter"))panel.querySelector("#clientFilter").value="";panel.querySelector("#dateStartFilter").value="";panel.querySelector("#dateEndFilter").value="";panel.dataset.stockQuickFilter=panel.dataset.stockQuickFilter===card.dataset.stockFilter?"":card.dataset.stockFilter;panel._renderStockTable?.();};card.addEventListener("click",activate);card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate();}});});};
+  const redraw=async()=>{
+    const res=(isAdmin||isStaff)
+      ?await sb.from("stock_records").select("id,client_id,esc,rub,date_entree,colis,poids_brut,statut,date_sortie,num_dossier,emplacement,date_inventaire").order("date_entree",{ascending:false})
+      :await sb.from("stock_records").select("id,client_id,esc,rub,date_entree,colis,poids_brut,statut,date_sortie,num_dossier,emplacement,date_inventaire").eq("client_id",profile.client_id).order("date_entree",{ascending:false});
+    if(res.error){alert("Impossible de recharger les escales : "+res.error.message);return;}
+    records=res.data||[];
+    const today=todayTunisKey(),inside=records.filter(r=>!/livr/i.test(r.statut||"")&&!r.date_sortie),todayIn=records.filter(r=>r.date_entree===today),todayOut=records.filter(r=>r.date_sortie===today);
+    let depotageCount="—";
+    if(isAdmin||isStaff){
+      const depotageRes=await sb.from("container_movements").select("dossier_number,notes,exit_at").is("exit_at",null);
+      if(!depotageRes.error){
+        const active=(depotageRes.data||[]).filter(m=>/\\[\\[IPSEN_DEPOTAGE_EN_COURS\\|[^\\]]+\\]\\]/.test(String(m.notes||"")));
+        const dossierSet=new Set(active.map(m=>String(m.dossier_number||"").trim()).filter(Boolean));
+        depotageCount=dossierSet.size+active.filter(m=>!String(m.dossier_number||"").trim()).length;
+      }else{
+        console.warn("Impossible de calculer les dossiers en dépotage :",depotageRes.error.message);
+      }
+    }
+    stats.innerHTML=`<div class="stat stat-clickable" data-stock-filter="inside" role="button" tabindex="0"><div class="stat-label">Dans le parc</div><div class="stat-value">${inside.length}</div></div><div class="stat" style="background:#fff1df;border:1px solid #fed7aa"><div class="stat-label" style="color:#9a3412;font-weight:800">🚧 Dépotage en cours</div><div class="stat-value" style="color:#c05a08">${depotageCount}</div></div><div class="stat stat-clickable" data-stock-filter="todayIn" role="button" tabindex="0"><div class="stat-label">Entrées aujourd'hui</div><div class="stat-value">${todayIn.length}</div></div><div class="stat stat-clickable" data-stock-filter="todayOut" role="button" tabindex="0"><div class="stat-label">Sorties aujourd'hui</div><div class="stat-value">${todayOut.length}</div></div>`;
+    showTable(panel,records,clientNames,isAdmin,redraw,user,isStaff);
+    const stockCards=stats.querySelectorAll("[data-stock-filter]");
+    stockCards.forEach(card=>{
+      const activate=()=>{
+        panel.querySelector("#search").value="";
+        panel.querySelector("#statusFilter").value="";
+        if(panel.querySelector("#clientFilter"))panel.querySelector("#clientFilter").value="";
+        panel.querySelector("#dateStartFilter").value="";
+        panel.querySelector("#dateEndFilter").value="";
+        panel.dataset.stockQuickFilter=panel.dataset.stockQuickFilter===card.dataset.stockFilter?"":card.dataset.stockFilter;
+        panel._renderStockTable?.();
+      };
+      card.addEventListener("click",activate);
+      card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate();}});
+    });
+  };
   if(isAdmin){
     const dossierDepottageBtn=panel.querySelector("#markDossierDepottage");
     const dossierDepottageInput=panel.querySelector("#dossierDepottageNumber");
