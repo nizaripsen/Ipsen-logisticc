@@ -673,7 +673,24 @@ footer{color:#7a8da5!important;padding:25px 12px!important}
   }
   </style>
 
- </head>
+ 
+<style id="ipsen-dossier-number-visibility">
+/* Numéro de dossier : contraste renforcé pour rester parfaitement lisible */
+#containerManagementView #cRows td .dossier-number-link{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  background:#e8f2ff!important;color:#064783!important;
+  border:1px solid #9cc8f2!important;border-radius:8px!important;
+  padding:7px 12px!important;margin:0!important;
+  font:inherit!important;font-weight:850!important;letter-spacing:.2px!important;
+  text-decoration:none!important;box-shadow:none!important;
+  min-height:34px!important;white-space:nowrap!important;
+}
+#containerManagementView #cRows td .dossier-number-link:hover{
+  background:#d5eaff!important;color:#073b70!important;border-color:#5da2e5!important;
+}
+</style>
+
+</head>
  <body>
   <header class="hero-header">
    <img class="hero-banner" src="banniere_ipsen.png" alt="IPSEN Logistics — Portail clients" onerror="this.style.display='none'">
@@ -4804,7 +4821,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
           dossierLink.type="button";
           dossierLink.textContent=String(value);
           dossierLink.title=`Ouvrir et imprimer la fiche du dossier ${value}`;
-          dossierLink.style.cssText="background:transparent;border:0;padding:0;margin:0;color:#075db5;text-decoration:underline;font:inherit;font-weight:800;cursor:pointer;box-shadow:none;";
+          dossierLink.className="dossier-number-link"; dossierLink.style.cssText="background:#e8f2ff;border:1px solid #bfdbfe;padding:7px 12px;margin:0;color:#064783;text-decoration:none;font:inherit;font-weight:850;cursor:pointer;box-shadow:none;border-radius:8px;";
           dossierLink.addEventListener("click",()=>{
             const lookup=el("cDossierLookup");
             if(lookup) lookup.value=String(x.dossier_number);
