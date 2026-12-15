@@ -3400,7 +3400,16 @@ async function addContainerPortModule(parent) {
       expandBtn.textContent=(sample.dossier_number||"Sans dossier")+" +";
       expandBtn.setAttribute("aria-expanded","false");
       expandBtn.title="Afficher ou masquer les conteneurs du dossier";
-      dossierCell.appendChild(expandBtn);tr.appendChild(dossierCell);
+      dossierCell.appendChild(expandBtn);
+      const dossierTransferBtn=document.createElement("button");
+      dossierTransferBtn.type="button";
+      dossierTransferBtn.className="btn-green";
+      dossierTransferBtn.style.marginLeft="8px";
+      dossierTransferBtn.textContent=`Transférer tout le dossier vers Transit (${activeList.length})`;
+      dossierTransferBtn.title="Transférer ensemble tous les conteneurs de ce dossier encore au port";
+      dossierTransferBtn.addEventListener("click",()=>transferDossier(activeList,dossierTransferBtn));
+      dossierCell.appendChild(dossierTransferBtn);
+      tr.appendChild(dossierCell);
       // Nbre de palettes est une valeur du manifeste (dossier), répétée sur chaque conteneur.
       // La lire une seule fois pour éviter de multiplier 89 par le nombre de conteneurs.
       const manifestPalletsRecord=allForDossier.find(r=>r.pallets_count!==null&&r.pallets_count!==undefined&&String(r.pallets_count).trim()!=="");
@@ -3508,6 +3517,58 @@ async function addContainerPortModule(parent) {
     if(error)throw new Error("Impossible de vérifier les conteneurs déjà présents dans l’état des conteneurs : "+error.message);
     return new Set((data||[]).map(x=>String(x.container_number||"").trim().toUpperCase()));
   }
+  async function transferDossier(dossierContainers,button){
+    const pending=(dossierContainers||[]).filter(r=>r.stage==="at_port"&&r.id);
+    if(!pending.length){
+      alert("Aucun conteneur de ce dossier n'est encore au port.");
+      return;
+    }
+    const dossier=pending[0].dossier_number||"Sans dossier";
+    const numbers=pending.map(r=>r.container_number).filter(Boolean);
+    const list=numbers.join(", ");
+    if(!window.confirm(
+      `Transférer le dossier ${dossier} complet vers « En transit vers IPSEN » ?\\n\\n`+
+      `${pending.length} conteneur(s) seront transférés ensemble :\\n${list}\\n\\n`+
+      `Aucun conteneur ne sera encore ajouté directement au parc.`
+    ))return;
+    const oldText=button.textContent;
+    button.disabled=true;
+    button.textContent="Transfert du dossier…";
+    el("portMsg").textContent=`Transfert groupé du dossier ${dossier} en cours…`;
+    try{
+      const ids=pending.map(r=>r.id);
+      const {data,error}=await sb.from("container_port_tracking")
+        .update({stage:"in_transit"})
+        .in("id",ids)
+        .eq("stage","at_port")
+        .select("id,container_number,stage");
+      if(error)throw error;
+      const updated=data||[];
+      if(updated.length!==ids.length){
+        await refresh();
+        throw new Error(`Seulement ${updated.length} conteneur(s) sur ${ids.length} ont été transférés. Actualisez et vérifiez le dossier avant de recommencer.`);
+      }
+      await refresh();
+      const stillAtPort=ids.filter(id=>records.some(r=>String(r.id)===String(id)&&r.stage==="at_port"));
+      const notInTransit=ids.filter(id=>!records.some(r=>String(r.id)===String(id)&&r.stage==="in_transit"));
+      if(stillAtPort.length||notInTransit.length){
+        throw new Error("Le transfert groupé n'a pas pu être confirmé pour tous les conteneurs. Vérifiez le dossier avant toute nouvelle action.");
+      }
+      const message=`✓ Dossier ${dossier} transféré vers Transit : ${numbers.length} conteneur(s).`;
+      el("portMsg").textContent=message;
+      el("portMsg").style.color="#087b61";
+      alert(message);
+    }catch(err){
+      const message="Transfert du dossier impossible : "+(err?.message||"Erreur Supabase inconnue.");
+      el("portMsg").textContent=message;
+      el("portMsg").style.color="#b42318";
+      alert(message);
+    }finally{
+      button.disabled=false;
+      button.textContent=oldText;
+    }
+  }
+
   async function transfer(r,button){
     if(r.stage!=="at_port")return;
     if(!r.id){const message="Transfert impossible : identifiant du conteneur manquant. Actualisez la page.";el("portMsg").textContent=message;alert(message);return;}
