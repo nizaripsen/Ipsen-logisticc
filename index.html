@@ -936,7 +936,7 @@ function wrapEscaleActions(actionCell, menuLabel = "⚙ Actions") {
 function makePanel(title, admin, staff=false) {
   const panel=document.createElement("section");panel.className="card";panel.style.marginTop="20px";
   panel.innerHTML=`<div class="toolbar"><div><h1>${title}</h1><p>Tableau de bord logistique IPSEN</p></div><div class="toolbar-actions">${admin?'<button id="newEscaleBtn" type="button">＋ Nouvelle escale</button><button id="importExcelBtn" type="button" class="btn-green">📥 Importer depuis Excel</button><button id="manageAccountsBtn" type="button" class="btn-amber">👤 Créer un compte</button><button id="managePasswordsBtn" type="button" class="btn-light">🔑 Gérer les mots de passe</button>':''}<button id="logout" class="btn-light" type="button">Se déconnecter</button></div></div>
-  ${(admin||staff)?`<nav id="adminSectionsNav" aria-label="Sections de gestion" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:24px 0 26px"><button type="button" id="showStockSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📦<br>État de stock extérieur</button><button type="button" id="showInteriorStockSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🏬<br>État de stock intérieur</button><button type="button" id="showContainersSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🚛<br>État des conteneurs au parc</button>${admin?'<button type="button" id="showPortContainersSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">⚓<br>Conteneurs au port</button><button type="button" id="showFullContainerHistorySection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📚<br>Historique complet du conteneur</button><button type="button" id="showTransitContainersSection" class="section-nav-button btn-light" aria-label="Conteneurs en transit vers IPSEN" aria-pressed="false" style="position:relative;min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🚛<span id="transitContainersBadge" style="display:none;position:absolute;top:8px;right:10px;min-width:26px;height:26px;padding:0 7px;border-radius:20px;background:#dc2626;color:#fff;font-size:14px;font-weight:900;line-height:26px;text-align:center">0</span><br>En transit vers IPSEN</button>':''}${admin?'<button type="button" id="showVacantLocationsSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📍<br>Espaces libres</button>':''}<button type="button" id="showReturnBonsSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📄<br>Suivi des bons de restitution</button><button type="button" id="showSubcontractorPointageSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🕒<br>Pointage sous-traitance</button><button type="button" id="showExitRequestsSection" class="section-nav-button btn-light" aria-label="Demandes de sortie" title="Demandes de sortie" aria-pressed="false" style="position:relative;min-height:72px;padding:14px 18px;font-size:28px;border-radius:16px;align-self:center">🔔<span id="exitRequestsBadge" style="display:none;position:absolute;top:5px;right:8px;min-width:23px;height:23px;padding:0 6px;border-radius:20px;background:#dc2626;color:white;font-size:13px;font-weight:800;line-height:23px;text-align:center">0</span><span style="display:block;font-size:13px;margin-top:5px">Demandes</span></button><button type="button" id="showInventoryReminderSection" class="section-nav-button btn-light" aria-label="Rappels inventaire" title="Rappels inventaire" aria-pressed="false" style="position:relative;min-height:72px;padding:14px 18px;font-size:28px;border-radius:16px;align-self:center">📦<span id="inventoryReminderBadge" style="display:none;position:absolute;top:5px;right:8px;min-width:23px;height:23px;padding:0 6px;border-radius:20px;background:#dc2626;color:white;font-size:13px;font-weight:800;line-height:23px;text-align:center">0</span><span style="display:block;font-size:13px;margin-top:5px">Inventaire</span></button></nav>`:''}
+  ${(admin||staff)?`<nav id="adminSectionsNav" aria-label="Sections de gestion" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:24px 0 26px"><button type="button" id="showStockSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📦<br>État de stock extérieur</button><button type="button" id="showInteriorStockSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🏬<br>État de stock intérieur</button><button type="button" id="showContainersSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🚛<br>État des conteneurs au parc</button>${admin?'<button type="button" id="showPortContainersSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">⚓<br>Conteneurs au port</button><button type="button" id="showFullContainerHistorySection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📚<br>Historique complet du conteneur</button><button type="button" id="showTransitContainersSection" class="section-nav-button btn-light" aria-label="Conteneurs en transit vers IPSEN" aria-pressed="false" style="position:relative;min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🚛<span id="transitContainersBadge" style="display:none;position:absolute;top:8px;right:10px;min-width:26px;height:26px;padding:0 7px;border-radius:20px;background:#dc2626;color:#fff;font-size:14px;font-weight:900;line-height:26px;text-align:center">0</span><br>En transit vers IPSEN</button>':''}${admin?'<button type="button" id="showVacantLocationsSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📍<br>Espaces libres</button>':''}<button type="button" id="showReturnBonsSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📄<br>Suivi des bons de restitution</button><button type="button" id="showSubcontractorPointageSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">🕒<br>Pointage sous-traitance</button><button type="button" id="showExitRequestsSection" class="section-nav-button btn-light" aria-label="Demandes de sortie" title="Demandes de sortie" aria-pressed="false" style="position:relative;min-height:72px;padding:14px 18px;font-size:28px;border-radius:16px;align-self:center">🔔<span id="exitRequestsBadge" style="display:none;position:absolute;top:5px;right:8px;min-width:23px;height:23px;padding:0 6px;border-radius:20px;background:#dc2626;color:white;font-size:13px;font-weight:800;line-height:23px;text-align:center">0</span><span style="display:block;font-size:13px;margin-top:5px">Demandes</span></button><button type="button" id="showInventoryReminderSection" class="section-nav-button btn-light" aria-label="Rappels inventaire" title="Rappels inventaire" aria-pressed="false" style="position:relative;min-height:72px;padding:14px 18px;font-size:28px;border-radius:16px;align-self:center">📦<span id="inventoryReminderBadge" style="display:none;position:absolute;top:5px;right:8px;min-width:23px;height:23px;padding:0 6px;border-radius:20px;background:#dc2626;color:white;font-size:13px;font-weight:800;line-height:23px;text-align:center">0</span><span style="display:block;font-size:13px;margin-top:5px">Inventaire</span></button><button type="button" id="showTransaliaArchiveAdminSection" class="section-nav-button btn-light" aria-pressed="false" style="min-height:110px;padding:24px 18px;font-size:clamp(19px,2.2vw,25px);border-radius:16px;white-space:normal">📚<br>Archive des bons TRANSALIA</button></nav>`:''}
   <div id="stockManagementView" class="${admin?'hide':''}">
   <div id="stats" class="stats-grid"><div class="stat">Chargement des indicateurs…</div></div>
   ${admin?`<section id="importExcelPanel" class="hide" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:18px;border-radius:14px;margin:18px 0"><h3>📥 Importer les escales depuis Excel</h3><p>Colonnes reconnues : Client, ESC, RUB, Date d'entrée, Nombre de colis, Poids brut (kg). Le nom du client dans Excel est facultatif si vous choisissez un client par défaut ci-dessous.</p><label for="importDefaultClient">Client par défaut (si le fichier ne contient pas le client)</label><select id="importDefaultClient"><option value="">Choisir un client par défaut</option></select><label for="importExcelFile">Fichier Excel (.xlsx, .xls) ou CSV</label><input id="importExcelFile" type="file" accept=".xlsx,.xls,.csv" /><div class="form-actions"><button id="previewExcelBtn" type="button">Vérifier le fichier</button><button id="runExcelImportBtn" type="button" class="btn-green" disabled>Importer les escales valides</button><button id="cancelExcelImportBtn" type="button" class="btn-light">Fermer</button></div><p id="importExcelMsg" role="status"></p><div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Ligne Excel</th><th>Client</th><th>ESC</th><th>RUB</th><th>Date entrée</th><th>Colis</th><th>Poids brut</th><th>Résultat</th></tr></thead><tbody id="importExcelRows"><tr><td colspan="8">Choisissez un fichier puis cliquez sur « Vérifier le fichier ».</td></tr></tbody></table></div></section>`:''}
@@ -944,6 +944,15 @@ function makePanel(title, admin, staff=false) {
   ${admin?`<section id="passwordManagementPanel" class="hide" style="background:#f0f7ff;border:1px solid #bfdbfe;padding:18px;border-radius:14px;margin:18px 0"><h3>🔑 Gestion des comptes et mots de passe</h3><p>Choisissez un compte Client ou Staff, saisissez un nouveau mot de passe (8 caractères minimum), puis enregistrez.</p><div class="form-actions"><button id="refreshPortalAccounts" type="button" class="btn-light">↻ Actualiser les comptes</button></div><p id="passwordManagementMsg" role="status" aria-live="polite"></p><div class="table-wrap"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Type</th><th>Client associé</th><th>Nouveau mot de passe</th><th>Action</th></tr></thead><tbody id="portalAccountsRows"><tr><td colspan="6">Cliquez sur « Actualiser les comptes ».</td></tr></tbody></table></div></section>`:''}
   ${admin?`<section id="newEscaleForm" class="hide" style="background:#f8fbff;border:1px solid #dbeafe;padding:18px;border-radius:14px;margin:18px 0"><h3>＋ Créer une nouvelle escale</h3><form id="escaleForm"><div class="form-grid"><div><label for="eClient">Client *</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="eClient" required style="flex:1;min-width:190px"><option value="">Choisir un client</option></select><button id="addClientBtn" type="button" class="btn-light" style="white-space:nowrap">＋ Ajouter un client</button></div></div><div><label for="eEsc">Numéro d'escale (ESC) *</label><input id="eEsc" required placeholder="Ex. ESC-2026-001"></div><div><label for="eRub">Référence (RUB)</label><input id="eRub" placeholder="Référence / désignation"></div><div><label for="eDate">Date d'entrée *</label><input id="eDate" type="date" required></div><div><label for="eColis">Nombre de colis</label><input id="eColis" type="number" min="0" step="1" value="0"></div><div><label for="ePoids">Poids brut (kg)</label><input id="ePoids" type="number" min="0" step="0.01" value="0"></div><div><label for="eEmplacement">Zone</label><select id="eEmplacement"><option value="">Choisir une zone</option><option>Zone 1</option><option>Zone 2</option><option>Zone 3</option><option>1W</option><option>3W</option><option>B</option></select></div><div style="grid-column:1/-1;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px"><strong>📍 Espaces libérés disponibles</strong><p id="freePlaceHint" style="margin:6px 0;color:#475569">Chargement des espaces libérés…</p><label for="eFreePlace">Suggestion selon le nombre de colis</label><select id="eFreePlace"><option value="">Aucun espace sélectionné — choisir manuellement la zone</option></select></div></div><div class="form-actions"><button type="submit" class="btn-green" id="saveEscale">Enregistrer l'escale</button><button type="button" class="btn-light" id="cancelEscale">Annuler</button></div><p id="eMsg" role="status"></p></form></section>`:''}
   ${admin?`<section id="dailyEscaleReport" style="background:#f8fafc;border:1px solid #cbd5e1;padding:18px;border-radius:14px;margin:18px 0"><h3>📅 État des escales par date</h3><div class="form-actions" style="align-items:end"><div><label for="reportStartDate">Date début</label><input id="reportStartDate" type="date"></div><div><label for="reportEndDate">Date fin</label><input id="reportEndDate" type="date"></div><button id="runDailyReport" type="button" class="btn-green">Rechercher</button><button id="printDailyReport" type="button" class="btn-light">📄 Exporter PDF</button></div><div id="dailyReportResults" aria-live="polite"><p>Choisissez une période puis cliquez sur Rechercher.</p></div></section>`:''}
+  ${admin?`<section id="transaliaAdminArchiveView" class="card hide" style="margin-top:20px;background:#f8fafc;border:1px solid #dbe5ef;padding:18px;border-radius:14px">
+    <h2 style="margin-top:0;color:#123f68">📚 Archive des bons TRANSALIA</h2>
+    <p style="margin:0 0 12px;color:#64748b">Copie administrative indépendante de l'archive disponible dans Gestion des conteneurs. Les bons sont classés par mois et restent conservés dans le site.</p>
+    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:12px 0">
+      <div><label for="transaliaArchiveMonthAdmin">Choisir le mois</label><input id="transaliaArchiveMonthAdmin" type="month" style="margin:0"></div>
+      <button id="transaliaArchiveAllMonthsAdmin" type="button" class="btn-light">Afficher tous les mois</button>
+    </div>
+    <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th>Intervention</th><th>Date</th><th>Conteneurs</th><th>Bon</th></tr></thead><tbody id="transaliaArchiveRowsAdmin"><tr><td colspan="4">Chargement de l'archive…</td></tr></tbody></table></div>
+  </section>`:''}
   ${admin?`<section id="dossierDepottageBox" style="background:#fff7ed;border:1px solid #fed7aa;padding:16px;border-radius:14px;margin:16px 0">
     <h3 style="margin:0 0 8px;color:#9a3412">🚧 Dépotage des dossiers</h3>
     <p style="margin:0 0 12px;color:#64748b">Recherchez le dossier MADE. Les informations disponibles seront récupérées automatiquement ; les champs absents des anciens dossiers resteront à compléter manuellement.</p>
@@ -1807,7 +1816,7 @@ async function loadPortal(user, profile) {
       const buttonIds={
         containers:["showContainersSection","showPortContainersSection","showFullContainerHistorySection","showTransitContainersSection","showTrackingDashboard"],
         stock:["showStockSection","showInteriorStockSection","showVacantLocationsSection"],
-        admin:["showReturnBonsSection","showSubcontractorPointageSection","showExitRequestsSection","showInventoryReminderSection"]
+        admin:["showReturnBonsSection","showSubcontractorPointageSection","showExitRequestsSection","showInventoryReminderSection","showTransaliaArchiveAdminSection"]
       };
       const allButtons=new Map([...mainNav.querySelectorAll(":scope > button")].map(b=>[b.id,b]));
       const categoryBar=document.createElement("div");
@@ -1838,7 +1847,7 @@ async function loadPortal(user, profile) {
     const stockBtn=panel.querySelector("#showStockSection"), containersBtn=panel.querySelector("#showContainersSection"), bonsBtn=panel.querySelector("#showReturnBonsSection");
     const containersView=panel.querySelector("#containerManagementView");
     const showSection=(which)=>{
-      const showStock=which==="stock", showContainers=which==="containers", showBons=which==="bons", showPort=which==="port", showTransit=which==="transit", showHistory=which==="history", showInterior=which==="interior", showRequests=which==="requests", showInventoryReminders=which==="inventoryReminders", showPointage=which==="pointage", showTracking=which==="tracking", showVacant=which==="vacant";
+      const showStock=which==="stock", showContainers=which==="containers", showBons=which==="bons", showPort=which==="port", showTransit=which==="transit", showHistory=which==="history", showInterior=which==="interior", showRequests=which==="requests", showInventoryReminders=which==="inventoryReminders", showPointage=which==="pointage", showTracking=which==="tracking", showVacant=which==="vacant", showTransaliaArchive=which==="transaliaArchive";
       stockView?.classList.toggle("hide",!showStock);
       panel.querySelector("#interiorStockManagementView")?.classList.toggle("hide",!showInterior);
       containersView?.classList.toggle("hide",!(showContainers||showBons));
@@ -1858,12 +1867,13 @@ async function loadPortal(user, profile) {
       }
       panel.querySelector("#containerTrackingDashboard")?.classList.toggle("hide",!showTracking);
       panel.querySelector("#vacantLocationsDashboard")?.classList.toggle("hide",!showVacant);
+      panel.querySelector("#transaliaAdminArchiveView")?.classList.toggle("hide",!showTransaliaArchive);
       containersView?.querySelector("#containerMainContent")?.classList.toggle("hide",!showContainers);
       containersView?.querySelector("#returnBonsSection")?.classList.toggle("hide",!showBons);
       panel.querySelector("#refreshRequests")?.closest("section")?.classList.toggle("hide",!showRequests);
       panel.querySelector("#inventoryReminderSection")?.classList.toggle("hide",!showInventoryReminders);
       panel.querySelector("#subcontractorPointageSection")?.classList.toggle("hide",!showPointage);
-      [[stockBtn,showStock],[panel.querySelector("#showInteriorStockSection"),showInterior],[containersBtn,showContainers],[panel.querySelector("#showFullContainerHistorySection"),showHistory],[bonsBtn,showBons],[panel.querySelector("#showExitRequestsSection"),showRequests],[panel.querySelector("#showInventoryReminderSection"),showInventoryReminders],[panel.querySelector("#showSubcontractorPointageSection"),showPointage],[panel.querySelector("#showTrackingDashboard"),showTracking],[panel.querySelector("#showVacantLocationsSection"),showVacant],[panel.querySelector("#showPortContainersSection"),showPort],[panel.querySelector("#showTransitContainersSection"),showTransit],[panel.querySelector("#Section"),]].forEach(([btn,active])=>{if(!btn)return;btn.className="section-nav-button "+(active?"btn-green":"btn-light");btn.setAttribute("aria-pressed",String(active));});
+      [[stockBtn,showStock],[panel.querySelector("#showInteriorStockSection"),showInterior],[containersBtn,showContainers],[panel.querySelector("#showFullContainerHistorySection"),showHistory],[bonsBtn,showBons],[panel.querySelector("#showExitRequestsSection"),showRequests],[panel.querySelector("#showInventoryReminderSection"),showInventoryReminders],[panel.querySelector("#showSubcontractorPointageSection"),showPointage],[panel.querySelector("#showTrackingDashboard"),showTracking],[panel.querySelector("#showVacantLocationsSection"),showVacant],[panel.querySelector("#showTransaliaArchiveAdminSection"),showTransaliaArchive],[panel.querySelector("#showPortContainersSection"),showPort],[panel.querySelector("#showTransitContainersSection"),showTransit],[panel.querySelector("#Section"),]].forEach(([btn,active])=>{if(!btn)return;btn.className="section-nav-button "+(active?"btn-green":"btn-light");btn.setAttribute("aria-pressed",String(active));});
       if(!showContainers){panel.querySelector("#importExcelPanel")?.classList.add("hide");panel.querySelector("#newEscaleForm")?.classList.add("hide");}
       // Navigation ergonomique : après le choix d'une rubrique, amener automatiquement
       // l'utilisateur au début de son contenu pour éviter le défilement manuel.
@@ -1879,7 +1889,8 @@ async function loadPortal(user, profile) {
         vacant: panel.querySelector("#vacantLocationsDashboard"),
         requests: panel.querySelector("#refreshRequests")?.closest("section"),
         inventoryReminders: panel.querySelector("#inventoryReminderSection"),
-        pointage: panel.querySelector("#subcontractorPointageSection")
+        pointage: panel.querySelector("#subcontractorPointageSection"),
+        transaliaArchive: panel.querySelector("#transaliaAdminArchiveView")
       };
       const scrollTarget=scrollTargets[which];
       if(scrollTarget){
@@ -1899,6 +1910,7 @@ async function loadPortal(user, profile) {
     panel.querySelector("#showExitRequestsSection")?.addEventListener("click",()=>showSection("requests"));
     panel.querySelector("#showInventoryReminderSection")?.addEventListener("click",()=>showSection("inventoryReminders"));
     panel.querySelector("#showSubcontractorPointageSection")?.addEventListener("click",()=>showSection("pointage"));
+    panel.querySelector("#showTransaliaArchiveAdminSection")?.addEventListener("click",()=>{showSection("transaliaArchive");renderTransaliaArchive("Admin");});
     if (new URLSearchParams(location.search).has("pointage_company")) panel.querySelector("#showSubcontractorPointageSection")?.click();
     // À l'ouverture, aucune donnée n'est affichée avant le choix de l'utilisateur.
   }
@@ -4115,9 +4127,9 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     el("startTransaliaIntervention").disabled=!!activeTransaliaIntervention;
   }
   function safePrintText(value){return String(value??"—").replace(/[&<>\"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;","'":"&#39;"}[ch]));}
-  function renderTransaliaArchive(){
-    const tbody=el("transaliaArchiveRows"); if(!tbody)return;
-    const monthInput=el("transaliaArchiveMonth");
+  function renderTransaliaArchive(suffix=""){
+    const tbody=el("transaliaArchiveRows"+suffix); if(!tbody)return;
+    const monthInput=el("transaliaArchiveMonth"+suffix);
     const selectedMonth=monthInput?.value||"";
     const groups=new Map();
     movements.filter(m=>m.handled_by==="TRANSALIA" && m.intervention_code).forEach(m=>{
@@ -4176,7 +4188,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
               try{localStorage.removeItem("ipsen_transalia_intervention");}catch(_){}
             }
             el("cBonMsg").textContent=`Bon ${code} supprimé. ${affected} mouvement(s) et leurs entrées/sorties sont conservés.`;
-            renderTransaliaArchive();renderRows();updateTransaliaInterventionUI();
+            renderTransaliaArchive();renderTransaliaArchive("Admin");renderRows();updateTransaliaInterventionUI();
           }catch(err){
             alert("Suppression impossible : "+(err.message||"Exécutez le SQL fourni dans Supabase."));
             del.disabled=false;del.textContent="🗑️ Supprimer le bon";
@@ -4188,14 +4200,17 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     });
   }
 
-  if(el("transaliaArchiveMonth")){
-    const now=new Date();
-    el("transaliaArchiveMonth").value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
-    el("transaliaArchiveMonth").addEventListener("change",renderTransaliaArchive);
-  }
-  el("transaliaArchiveAllMonths")?.addEventListener("click",()=>{
-    if(el("transaliaArchiveMonth"))el("transaliaArchiveMonth").value="";
-    renderTransaliaArchive();
+  ["","Admin"].forEach(suffix=>{
+    const month=el("transaliaArchiveMonth"+suffix);
+    if(month){
+      const now=new Date();
+      month.value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+      month.addEventListener("change",()=>renderTransaliaArchive(suffix));
+    }
+    el("transaliaArchiveAllMonths"+suffix)?.addEventListener("click",()=>{
+      if(month)month.value="";
+      renderTransaliaArchive(suffix);
+    });
   });
   function generateTransaliaBon(interventionCode=activeTransaliaIntervention?.code){
     if(!interventionCode){alert("Aucune intervention TRANSALIA sélectionnée.");return;}
@@ -4504,6 +4519,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     el("cTodayOut").textContent=movements.filter(x=>x.exit_at&&new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Tunis", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date(x.exit_at))===today).length;
     renderRows();
     renderTransaliaArchive();
+    renderTransaliaArchive("Admin");
     updateTransaliaInterventionUI();
   }
   function updateDossierSuggestions(){
@@ -4563,6 +4579,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       await refresh();
       updateTransaliaInterventionUI();
       renderTransaliaArchive();
+      renderTransaliaArchive("Admin");
       generateTransaliaBon(code);
     }catch(err){
       el("cMsg").textContent="Correction impossible : "+(err.message||"vérifiez les droits UPDATE (RLS) sur container_movements.");
