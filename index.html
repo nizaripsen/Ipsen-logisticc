@@ -1910,7 +1910,7 @@ async function loadPortal(user, profile) {
     panel.querySelector("#showExitRequestsSection")?.addEventListener("click",()=>showSection("requests"));
     panel.querySelector("#showInventoryReminderSection")?.addEventListener("click",()=>showSection("inventoryReminders"));
     panel.querySelector("#showSubcontractorPointageSection")?.addEventListener("click",()=>showSection("pointage"));
-    panel.querySelector("#showTransaliaArchiveAdminSection")?.addEventListener("click",()=>{showSection("transaliaArchive");renderTransaliaArchive("Admin");});
+    panel.querySelector("#showTransaliaArchiveAdminSection")?.addEventListener("click",()=>{const archive=panel.querySelector("#transaliaAdminArchiveView");if(archive&&archive.parentElement!==panel)panel.appendChild(archive);showSection("transaliaArchive");renderTransaliaArchive("Admin");});
     if (new URLSearchParams(location.search).has("pointage_company")) panel.querySelector("#showSubcontractorPointageSection")?.click();
     // À l'ouverture, aucune donnée n'est affichée avant le choix de l'utilisateur.
   }
