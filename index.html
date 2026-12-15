@@ -982,6 +982,12 @@ function makePanel(title, admin, staff=false) {
   ${admin?`<section id="passwordManagementPanel" class="hide" style="background:#f0f7ff;border:1px solid #bfdbfe;padding:18px;border-radius:14px;margin:18px 0"><h3>🔑 Gestion des comptes et mots de passe</h3><p>Choisissez un compte Client ou Staff, saisissez un nouveau mot de passe (8 caractères minimum), puis enregistrez.</p><div class="form-actions"><button id="refreshPortalAccounts" type="button" class="btn-light">↻ Actualiser les comptes</button></div><p id="passwordManagementMsg" role="status" aria-live="polite"></p><div class="table-wrap"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Type</th><th>Client associé</th><th>Nouveau mot de passe</th><th>Action</th></tr></thead><tbody id="portalAccountsRows"><tr><td colspan="6">Cliquez sur « Actualiser les comptes ».</td></tr></tbody></table></div></section>`:''}
   ${admin?`<section id="newEscaleForm" class="hide" style="background:#f8fbff;border:1px solid #dbeafe;padding:18px;border-radius:14px;margin:18px 0"><h3>＋ Créer une nouvelle escale</h3><form id="escaleForm"><div class="form-grid"><div><label for="eClient">Client *</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="eClient" required style="flex:1;min-width:190px"><option value="">Choisir un client</option></select><button id="addClientBtn" type="button" class="btn-light" style="white-space:nowrap">＋ Ajouter un client</button></div></div><div><label for="eEsc">Numéro d'escale (ESC) *</label><input id="eEsc" required placeholder="Ex. ESC-2026-001"></div><div><label for="eRub">Référence (RUB)</label><input id="eRub" placeholder="Référence / désignation"></div><div><label for="eDate">Date d'entrée *</label><input id="eDate" type="date" required></div><div><label for="eColis">Nombre de colis</label><input id="eColis" type="number" min="0" step="1" value="0"></div><div><label for="ePoids">Poids brut (kg)</label><input id="ePoids" type="number" min="0" step="0.01" value="0"></div><div><label for="eEmplacement">Zone</label><select id="eEmplacement"><option value="">Choisir une zone</option><option>Zone 1</option><option>Zone 2</option><option>Zone 3</option><option>1W</option><option>3W</option><option>B</option></select></div><div style="grid-column:1/-1;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px"><strong>📍 Espaces libérés disponibles</strong><p id="freePlaceHint" style="margin:6px 0;color:#475569">Chargement des espaces libérés…</p><label for="eFreePlace">Suggestion selon le nombre de colis</label><select id="eFreePlace"><option value="">Aucun espace sélectionné — choisir manuellement la zone</option></select></div></div><div class="form-actions"><button type="submit" class="btn-green" id="saveEscale">Enregistrer l'escale</button><button type="button" class="btn-light" id="cancelEscale">Annuler</button></div><p id="eMsg" role="status"></p></form></section>`:''}
   ${admin?`<section id="dailyEscaleReport" style="background:#f8fafc;border:1px solid #cbd5e1;padding:18px;border-radius:14px;margin:18px 0"><h3>📅 État des escales par date</h3><div class="form-actions" style="align-items:end"><div><label for="reportStartDate">Date début</label><input id="reportStartDate" type="date"></div><div><label for="reportEndDate">Date fin</label><input id="reportEndDate" type="date"></div><button id="runDailyReport" type="button" class="btn-green">Rechercher</button><button id="printDailyReport" type="button" class="btn-light">📄 Exporter PDF</button></div><div id="dailyReportResults" aria-live="polite"><p>Choisissez une période puis cliquez sur Rechercher.</p></div></section>`:''}
+  ${admin?`<section id="monthlyReportsView" class="card" style="background:#f0f7ff;border:1px solid #bfdbfe;padding:18px;border-radius:14px;margin:18px 0">
+    <h3 style="margin-top:0">📊 Rapports mensuels automatiques</h3>
+    <p style="margin:0 0 12px;color:#52677d">Synthèse mensuelle du stock confié à IPSEN : entrées, sorties, colis, poids et stock actuellement présent. Les marchandises restent la propriété des clients.</p>
+    <div class="form-actions" style="align-items:end"><div><label for="monthlyReportMonth">Mois du rapport</label><input id="monthlyReportMonth" type="month"></div><button id="refreshMonthlyReport" type="button" class="btn-green">↻ Générer le rapport</button><button id="printMonthlyReport" type="button" class="btn-light">📄 Exporter PDF</button></div>
+    <p id="monthlyReportStatus" role="status" aria-live="polite">Préparation du rapport…</p><div id="monthlyReportResults"></div>
+  </section>`:''}
   ${admin?`<section id="transaliaAdminArchiveView" class="card hide" style="margin-top:20px;background:#f8fafc;border:1px solid #dbe5ef;padding:18px;border-radius:14px">
     <h2 style="margin-top:0;color:#123f68">📚 Archive des bons TRANSALIA</h2>
     <p style="margin:0 0 12px;color:#64748b">Copie administrative indépendante de l'archive disponible dans Gestion des conteneurs. Les bons sont classés par mois et restent conservés dans le site.</p>
@@ -1094,6 +1100,83 @@ async function loadPortal(user, profile) {
       popup.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>État des escales du ${startDate} au ${endDate}</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#183047}h1{color:#17466b}h2{margin-top:26px}table{width:100%;border-collapse:collapse;margin:12px 0 24px;font-size:12px}th,td{border:1px solid #ccd5df;padding:7px;text-align:left}th{background:#edf3f9}</style></head><body><h1>IPSEN LOGISTICS — État des escales</h1><p>Période : ${startDate} au ${endDate}</p>${reportResults.innerHTML}<script>window.onload=()=>window.print()<\\/script></body></html>`);
       popup.document.close();
     });
+  }
+  // Rapport mensuel automatique : lecture seule des stocks extérieur et intérieur.
+  // Aucune donnée n'est créée, modifiée ou supprimée par ce rapport.
+  if (isAdmin) {
+    const monthInput=panel.querySelector("#monthlyReportMonth");
+    const monthStatus=panel.querySelector("#monthlyReportStatus");
+    const monthResults=panel.querySelector("#monthlyReportResults");
+    const nowParts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Tunis",year:"numeric",month:"2-digit"}).formatToParts(new Date());
+    const currentMonth=`${nowParts.find(x=>x.type==="year").value}-${nowParts.find(x=>x.type==="month").value}`;
+    monthInput.value=currentMonth;
+    let monthlyHtml="";
+    const safeMonth=v=>String(v??"—").replace(/[&<>\"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;","'":"&#39;"}[ch]));
+    const makeMonthlyReport=async()=>{
+      const month=monthInput.value;
+      if(!/^\d{4}-\d{2}$/.test(month)){monthStatus.textContent="Choisissez un mois valide.";return false;}
+      const start=month+"-01";
+      const [yy,mm]=month.split("-").map(Number);
+      const end=new Date(Date.UTC(yy,mm,0)).toISOString().slice(0,10);
+      monthStatus.textContent="Chargement des données du mois…";
+      monthResults.innerHTML="";
+      try{
+        const [interiorClientsRes,interiorRecordsRes]=await Promise.all([
+          sb.from("interior_clients").select("id,name").order("name"),
+          sb.from("interior_stock_records").select("id,client_id,esc,rub,date_entree,colis,poids_brut,statut,date_sortie")
+        ]);
+        if(interiorClientsRes.error)throw new Error("Clients intérieurs : "+interiorClientsRes.error.message);
+        if(interiorRecordsRes.error)throw new Error("Stock intérieur : "+interiorRecordsRes.error.message);
+        const interiorNames=Object.fromEntries((interiorClientsRes.data||[]).map(c=>[c.id,c.name]));
+        const groups=[
+          {name:"Stock extérieur",records:records,names:clientNames},
+          {name:"Stock intérieur",records:interiorRecordsRes.data||[],names:interiorNames}
+        ];
+        const inMonth=d=>!!d&&d>=start&&d<=end;
+        let totals={entries:0,exits:0,active:0,entryParcels:0,exitParcels:0,entryWeight:0,exitWeight:0};
+        const rows=[];
+        groups.forEach(g=>{
+          const entered=g.records.filter(r=>inMonth(r.date_entree));
+          const exited=g.records.filter(r=>inMonth(r.date_sortie));
+          const active=g.records.filter(r=>!(/livr/i.test(r.statut||"")||r.date_sortie));
+          const sum=(arr,key)=>arr.reduce((a,r)=>a+(Number(r[key])||0),0);
+          totals.entries+=entered.length;totals.exits+=exited.length;totals.active+=active.length;
+          totals.entryParcels+=sum(entered,"colis");totals.exitParcels+=sum(exited,"colis");
+          totals.entryWeight+=sum(entered,"poids_brut");totals.exitWeight+=sum(exited,"poids_brut");
+          rows.push(`<tr><th colspan="5" style="background:#e6f1fc;text-align:left">${safeMonth(g.name)}</th></tr>`);
+          const clientIds=[...new Set([...entered,...exited].map(r=>r.client_id))];
+          if(!clientIds.length){rows.push('<tr><td colspan="5">Aucune opération pendant ce mois.</td></tr>');}
+          clientIds.forEach(id=>{
+            const ei=entered.filter(r=>r.client_id===id),eo=exited.filter(r=>r.client_id===id);
+            rows.push(`<tr><td>${safeMonth(g.names[id]||"Client inconnu")}</td><td>${ei.length}</td><td>${eo.length}</td><td>${sum(ei,"colis").toLocaleString("fr-FR")}</td><td>${sum(eo,"colis").toLocaleString("fr-FR")}</td></tr>`);
+          });
+        });
+        const fmt=n=>Number(n||0).toLocaleString("fr-FR",{maximumFractionDigits:2});
+        const label=new Date(start+"T12:00:00").toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+        monthlyHtml=`<div class="stats-grid">
+          <div class="stat"><div class="stat-label">Entrées du mois</div><div class="stat-value">${totals.entries}</div><div class="stat-label">${fmt(totals.entryParcels)} colis</div></div>
+          <div class="stat"><div class="stat-label">Sorties du mois</div><div class="stat-value">${totals.exits}</div><div class="stat-label">${fmt(totals.exitParcels)} colis</div></div>
+          <div class="stat"><div class="stat-label">Dossiers actuellement en stock</div><div class="stat-value">${totals.active}</div><div class="stat-label">Situation au jour de génération</div></div>
+          <div class="stat"><div class="stat-label">Poids entré</div><div class="stat-value">${fmt(totals.entryWeight)} kg</div></div>
+          <div class="stat"><div class="stat-label">Poids sorti</div><div class="stat-value">${fmt(totals.exitWeight)} kg</div></div>
+        </div><h4>Répartition par client — ${safeMonth(label)}</h4><div class="table-wrap"><table><thead><tr><th>Stock / Client</th><th>Entrées</th><th>Sorties</th><th>Colis entrés</th><th>Colis sortis</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>
+        <p style="font-size:12px;margin-top:12px">Note : le stock actuellement présent correspond à la situation au moment de la génération, pas à une reconstitution historique à la fin du mois. Ce rapport ne calcule pas les frais IPSEN, car aucun tarif de prestation n'est enregistré dans les données consultées.</p>`;
+        monthResults.innerHTML=monthlyHtml;
+        monthStatus.textContent=`Rapport ${label} généré automatiquement à partir des données Supabase. Aucune donnée n'a été modifiée.`;
+        return true;
+      }catch(err){monthStatus.textContent="Impossible de générer le rapport : "+(err.message||"erreur inconnue");return false;}
+    };
+    panel.querySelector("#refreshMonthlyReport")?.addEventListener("click",makeMonthlyReport);
+    panel.querySelector("#printMonthlyReport")?.addEventListener("click",async()=>{
+      if(!monthlyHtml&&!await makeMonthlyReport())return;
+      const popup=window.open("","_blank","width=1100,height=850");
+      if(!popup){alert("Autorisez les fenêtres pop-up pour exporter le rapport.");return;}
+      const title=monthInput.value;
+      popup.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Rapport mensuel IPSEN ${title}</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#183047}h1{color:#17466b}table{width:100%;border-collapse:collapse;font-size:12px;margin:12px 0}th,td{border:1px solid #ccd5df;padding:8px;text-align:left}th{background:#edf3f9}.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.stat{border:1px solid #dbe5ef;padding:12px;border-radius:8px}.stat-label{font-size:12px;color:#52677d}.stat-value{font-size:22px;font-weight:bold;margin:6px 0}@media print{body{margin:12mm}}</style></head><body><h1>IPSEN LOGISTICS — Rapport mensuel</h1><p>Mois : ${title}</p>${monthlyHtml}<script>window.onload=()=>window.print()<\/script></body></html>`);
+      popup.document.close();
+    });
+    // Génération à l'ouverture du tableau de bord, pour le mois courant.
+    makeMonthlyReport();
   }
   const exportPdfBtn=panel.querySelector("#exportEscalesPdf");
   if(exportPdfBtn){
