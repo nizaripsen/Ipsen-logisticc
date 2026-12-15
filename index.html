@@ -4128,8 +4128,13 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
   }
   function safePrintText(value){return String(value??"—").replace(/[&<>\"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;","'":"&#39;"}[ch]));}
   function renderTransaliaArchive(suffix=""){
-    const tbody=el("transaliaArchiveRows"+suffix); if(!tbody)return;
-    const monthInput=el("transaliaArchiveMonth"+suffix);
+    const tbody=suffix==="Admin"
+      ? document.getElementById("transaliaArchiveRowsAdmin")
+      : el("transaliaArchiveRows");
+    if(!tbody)return;
+    const monthInput=suffix==="Admin"
+      ? document.getElementById("transaliaArchiveMonthAdmin")
+      : el("transaliaArchiveMonth");
     const selectedMonth=monthInput?.value||"";
     const groups=new Map();
     movements.filter(m=>m.handled_by==="TRANSALIA" && m.intervention_code).forEach(m=>{
