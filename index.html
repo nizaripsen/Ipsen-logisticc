@@ -3499,7 +3499,11 @@ async function addContainerPortModule(parent) {
     const damage=window.prompt(`Dégâts constatés à l'entrée au parc pour ${r.container_number} ? Tapez Oui ou Non :`,"Non");
     if(damage===null)return;
     if(!["oui","non"].includes(damage.trim().toLowerCase())){alert("Répondez Oui ou Non.");return;}
-    if(!confirm(`Confirmer l'entrée de ${r.container_number} au parc IPSEN ?`))return;
+    const carrierInput=window.prompt("Transporteur à l'entrée au parc : tapez IPSEN ou TRANSALIA","IPSEN");
+    if(carrierInput===null)return;
+    const handledBy=carrierInput.trim().toUpperCase();
+    if(!["IPSEN","TRANSALIA"].includes(handledBy)){alert("Transporteur invalide : choisissez IPSEN ou TRANSALIA.");return;}
+    if(!confirm(`Confirmer l'entrée de ${r.container_number} au parc IPSEN ?\nMatricule : ${truck.trim().toUpperCase()}\nDégâts : ${damage.trim()}\nTransporteur : ${handledBy}`))return;
     button.disabled=true;
     try{
       const alreadyInPark=await getAlreadyInPark([r.container_number]);
@@ -3510,7 +3514,7 @@ async function addContainerPortModule(parent) {
         container_number:r.container_number,container_company:r.container_company,container_type:r.container_type,
         dossier_number:r.dossier_number||null,transport_title:r.transport_title||null,
         has_damage:damage.trim().toLowerCase()==="oui"?"Oui":"Non",truck_registration:truck.trim().toUpperCase(),
-        handled_by:"IPSEN",client_id:null,created_by:userData.user?.id
+        handled_by:handledBy,client_id:null,created_by:userData.user?.id
       }).select("id").single();
       if(insertError)throw insertError;
       const {data:updateRows,error:updateError}=await sb.from("container_port_tracking").update({
@@ -3518,7 +3522,7 @@ async function addContainerPortModule(parent) {
       }).eq("id",r.id).eq("stage","in_transit").select("id");
       if(updateError)throw updateError;
       if(!updateRows||!updateRows.length)throw new Error("Le mouvement a été créé, mais le statut du suivi port n'a pas été mis à jour. Contactez l'administrateur avant de recommencer.");
-      el("transitMsg").textContent=`${r.container_number} confirmé au parc IPSEN. Matricule : ${truck.trim().toUpperCase()} — Dégâts : ${damage.trim()}.`;
+      el("transitMsg").textContent=`${r.container_number} confirmé au parc IPSEN. Matricule : ${truck.trim().toUpperCase()} — Dégâts : ${damage.trim()} — Transporteur : ${handledBy}.`;
       await refresh();
     }catch(err){el("transitMsg").textContent="Entrée au parc non confirmée : "+(err.message||"erreur Supabase");alert(el("transitMsg").textContent);}
     finally{button.disabled=false;}
