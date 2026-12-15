@@ -3499,11 +3499,7 @@ async function addContainerPortModule(parent) {
     const damage=window.prompt(`Dégâts constatés à l'entrée au parc pour ${r.container_number} ? Tapez Oui ou Non :`,"Non");
     if(damage===null)return;
     if(!["oui","non"].includes(damage.trim().toLowerCase())){alert("Répondez Oui ou Non.");return;}
-    const carrierInput=window.prompt("Transporteur à l'entrée au parc : tapez IPSEN ou TRANSALIA","IPSEN");
-    if(carrierInput===null)return;
-    const handledBy=carrierInput.trim().toUpperCase();
-    if(!["IPSEN","TRANSALIA"].includes(handledBy)){alert("Transporteur invalide : choisissez IPSEN ou TRANSALIA.");return;}
-    if(!confirm(`Confirmer l'entrée de ${r.container_number} au parc IPSEN ?\nMatricule : ${truck.trim().toUpperCase()}\nDégâts : ${damage.trim()}\nTransporteur : ${handledBy}`))return;
+    if(!confirm(`Confirmer l'entrée de ${r.container_number} au parc IPSEN ?`))return;
     button.disabled=true;
     try{
       const alreadyInPark=await getAlreadyInPark([r.container_number]);
@@ -3514,7 +3510,7 @@ async function addContainerPortModule(parent) {
         container_number:r.container_number,container_company:r.container_company,container_type:r.container_type,
         dossier_number:r.dossier_number||null,transport_title:r.transport_title||null,
         has_damage:damage.trim().toLowerCase()==="oui"?"Oui":"Non",truck_registration:truck.trim().toUpperCase(),
-        handled_by:handledBy,client_id:null,created_by:userData.user?.id
+        handled_by:"IPSEN",client_id:null,created_by:userData.user?.id
       }).select("id").single();
       if(insertError)throw insertError;
       const {data:updateRows,error:updateError}=await sb.from("container_port_tracking").update({
@@ -3522,7 +3518,7 @@ async function addContainerPortModule(parent) {
       }).eq("id",r.id).eq("stage","in_transit").select("id");
       if(updateError)throw updateError;
       if(!updateRows||!updateRows.length)throw new Error("Le mouvement a été créé, mais le statut du suivi port n'a pas été mis à jour. Contactez l'administrateur avant de recommencer.");
-      el("transitMsg").textContent=`${r.container_number} confirmé au parc IPSEN. Matricule : ${truck.trim().toUpperCase()} — Dégâts : ${damage.trim()} — Transporteur : ${handledBy}.`;
+      el("transitMsg").textContent=`${r.container_number} confirmé au parc IPSEN. Matricule : ${truck.trim().toUpperCase()} — Dégâts : ${damage.trim()}.`;
       await refresh();
     }catch(err){el("transitMsg").textContent="Entrée au parc non confirmée : "+(err.message||"erreur Supabase");alert(el("transitMsg").textContent);}
     finally{button.disabled=false;}
@@ -4014,7 +4010,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
       <input id="cSearch" style="flex:1;min-width:220px" placeholder="Recherche rapide : N° conteneur, compagnie, statut…" aria-label="Recherche rapide dans tous les mouvements">
       <button id="cPrintFiltered" type="button" class="btn-light">Imprimer la liste</button>
-      <button id="cPrintSelectedTransalia" type="button" class="btn-green">☑️ Générer le bon TRANSALIA (sélection)</button>
+      <button id="cPrintSelectedTransalia" type="button" class="btn-green">☑️ Corriger IPSEN → TRANSALIA + générer le bon</button>
       <button id="cPrintTodayByCompany" type="button" class="btn-green">📄 Sorties du jour — par compagnie</button>
       <button id="cResetFilters" type="button" class="btn-light">Réinitialiser</button>
     </div>
@@ -4531,17 +4527,49 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
   el("cPrintDossier")?.addEventListener("click",printDossierSheet);
   function updateSelectedTransaliaButton(){
     const b=el("cPrintSelectedTransalia");
-    if(b)b.textContent=`☑️ Générer le bon TRANSALIA (${selectedTransaliaIds.size})`;
+    if(b)b.textContent=`☑️ Corriger IPSEN → TRANSALIA (${selectedTransaliaIds.size}) + bon`;
   }
-  function printSelectedTransalia(){
+  async function printSelectedTransalia(){
     const selected=movements.filter(m=>selectedTransaliaIds.has(String(m.id)));
     if(!selected.length){alert("Sélectionnez au moins un conteneur dans l’historique.");return;}
-    const esc=v=>String(v??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-    const rows=selected.map((m,i)=>`<tr><td>${i+1}</td><td>${esc(m.container_number)}</td><td>${esc(m.container_type?m.container_type+" pieds":"—")}</td><td>${esc(m.has_damage??"—")}</td><td>${esc(formatDate(m.entry_at))}</td><td>${esc(m.truck_registration||"—")}</td></tr>`).join("");
-    const w=window.open("","_blank","width=1100,height=800");
-    if(!w){alert("Autorisez les fenêtres pop-up pour imprimer le bon.");return;}
-    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Bon TRANSALIA</title><style>body{font-family:Arial,sans-serif;margin:24px;color:#1f2937}h1{text-align:center;color:#17466b;margin-bottom:6px}.sub{text-align:center;color:#64748b;margin-bottom:24px}.meta{display:flex;justify-content:space-between;margin:18px 0}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #9ca3af;padding:9px;text-align:left}th{background:#edf3f8}.sign{display:flex;justify-content:space-between;margin-top:65px}.sign div{width:40%;border-top:1px solid #555;padding-top:8px;text-align:center}@media print{body{margin:12mm}}</style></head><body><h1>BON DE TRANSFERT — TRANSALIA</h1><div class="sub">Conteneurs sélectionnés dans l’historique IPSEN</div><div class="meta"><span>Date : ${esc(new Date().toLocaleDateString("fr-FR"))}</span><span>Nombre de conteneurs : <b>${selected.length}</b></span></div><table><thead><tr><th>N°</th><th>N° conteneur</th><th>Type</th><th>Dégâts à l’entrée</th><th>Date d’entrée</th><th>Matricule à l’entrée</th></tr></thead><tbody>${rows}</tbody></table><div class="sign"><div>Signature IPSEN</div><div>Signature TRANSALIA</div></div><script>window.onload=()=>window.print()<\/script></body></html>`);
-    w.document.close();
+    // Ne jamais déplacer silencieusement un conteneur déjà rattaché à un ancien bon TRANSALIA.
+    const alreadyLinked=selected.filter(m=>m.handled_by==="TRANSALIA" && m.intervention_code);
+    if(alreadyLinked.length){
+      alert("La sélection contient déjà un ou plusieurs conteneurs rattachés à un ancien bon TRANSALIA. Pour protéger les archives existantes, traitez ces conteneurs séparément.");
+      return;
+    }
+    const numbers=selected.map(m=>m.container_number).join("\n");
+    if(!window.confirm(`Confirmer la correction de ${selected.length} conteneur(s) ?\n\n${numbers}\n\nLe transporteur sera corrigé de IPSEN vers TRANSALIA et les conteneurs seront rattachés à un bon TRANSALIA. Les dates, matricules, dégâts et mouvements resteront inchangés.`))return;
+
+    let code=activeTransaliaIntervention?.code;
+    if(!code){
+      const now=new Date();
+      const stamp=now.toISOString().replace(/[-:TZ.]/g,"").slice(0,14);
+      code="TR-"+stamp;
+      activeTransaliaIntervention={code,started_at:now.toISOString()};
+      try{localStorage.setItem("ipsen_transalia_intervention",JSON.stringify(activeTransaliaIntervention));}catch(_){}
+    }
+
+    const button=el("cPrintSelectedTransalia");
+    if(button){button.disabled=true;button.textContent="Correction en cours…";}
+    try{
+      const ids=selected.map(m=>m.id);
+      const {error}=await sb.from("container_movements")
+        .update({handled_by:"TRANSALIA",intervention_code:code})
+        .in("id",ids);
+      if(error)throw error;
+      selected.forEach(m=>{m.handled_by="TRANSALIA";m.intervention_code=code;});
+      el("cMsg").textContent=`Correction enregistrée : ${selected.length} conteneur(s) rattaché(s) à l’intervention ${code}.`;
+      await refresh();
+      updateTransaliaInterventionUI();
+      renderTransaliaArchive();
+      generateTransaliaBon(code);
+    }catch(err){
+      el("cMsg").textContent="Correction impossible : "+(err.message||"vérifiez les droits UPDATE (RLS) sur container_movements.");
+      alert("Les conteneurs n’ont pas été modifiés. Détail : "+(err.message||"erreur inconnue"));
+    }finally{
+      if(button){button.disabled=false;updateSelectedTransaliaButton();}
+    }
   }
   el("cPrintSelectedTransalia")?.addEventListener("click",printSelectedTransalia);
   function getParkDepottageStartedAt(notes){
