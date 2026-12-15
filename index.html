@@ -569,6 +569,47 @@ footer{padding:10px!important}
   }
 }
 
+
+/* IPSEN LOGISTICS — modernisation visuelle (couche CSS uniquement) */
+:root{--navy:#082f63;--blue:#0866c6;--green:#159b68;--amber:#e58a16;--red:#d94b55;--ink:#142f52;--muted:#647995;--line:#dce8f5;--bg:#edf5ff}
+body{background:linear-gradient(135deg,#f5f9ff 0%,#eaf3ff 52%,#f7faff 100%);color:var(--ink)}
+header.hero-header{padding:0!important;background:#082f63!important;box-shadow:0 10px 30px #0b32631f!important;overflow:hidden!important}
+header.hero-header .hero-banner{display:block;width:100%;max-height:190px;object-fit:cover;object-position:center}
+main{max-width:1600px!important;margin:22px auto!important;padding:0 clamp(12px,2vw,28px) 36px!important}
+main .card{background:rgba(255,255,255,.96)!important;border:1px solid #dce8f5!important;border-radius:20px!important;box-shadow:0 8px 24px rgba(20,61,110,.075),0 2px 5px rgba(20,61,110,.035)!important;padding:clamp(17px,2vw,26px)!important;margin-bottom:18px!important;transition:box-shadow .18s ease,border-color .18s ease}
+main .card:hover{box-shadow:0 12px 30px rgba(20,61,110,.11)!important;border-color:#c8dcf3!important}
+main h1,main h2,main h3,main h4{color:#082f63!important;letter-spacing:-.02em}
+main h1{font-size:clamp(22px,2.2vw,30px)!important}
+main h3{font-size:18px!important}
+main p{color:#60758f}
+main label{color:#405b7b!important;font-weight:750!important}
+main input,main select,main textarea{border:1px solid #cfdeef!important;border-radius:12px!important;background:#fbfdff!important;color:#173b63!important;min-height:44px;transition:border-color .15s,box-shadow .15s}
+main input:focus,main select:focus,main textarea:focus{outline:0!important;border-color:#438de0!important;box-shadow:0 0 0 4px #dbeafe!important}
+main button{border-radius:11px!important;background:linear-gradient(135deg,#0875d1,#0756a7)!important;box-shadow:0 3px 8px #0756a71c!important;padding:10px 15px!important;font-weight:750!important}
+main button:hover{filter:brightness(1.06);box-shadow:0 6px 14px #0756a72b!important;transform:translateY(-1px)}
+main button.btn-green{background:linear-gradient(135deg,#18a875,#087a58)!important}
+main button.btn-red{background:linear-gradient(135deg,#e35b64,#bd303b)!important}
+main button.btn-amber{background:linear-gradient(135deg,#f0a331,#cf700b)!important}
+main button.btn-light{background:#e8f2ff!important;color:#14518c!important;box-shadow:none!important;border:1px solid #d3e5fa!important}
+main .stats-grid{gap:15px!important}
+main .stat{border:1px solid #d8e7f7!important;border-radius:17px!important;background:linear-gradient(145deg,#fff,#f3f8ff)!important;box-shadow:0 5px 15px #174a7b0c!important;padding:19px!important;position:relative;overflow:hidden}
+main .stat:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:linear-gradient(#1681df,#55a9f4);border-radius:4px}
+main .stat-label{color:#637995!important;font-weight:750!important}
+main .stat-value{color:#082f63!important;font-size:clamp(23px,2vw,30px)!important}
+main .table-wrap{border:1px solid #dce7f3!important;border-radius:14px!important;box-shadow:0 3px 12px #143e6b08!important;background:#fff}
+main table{background:#fff!important;border-collapse:separate!important;border-spacing:0!important}
+main th{background:#eaf2fc!important;color:#244b76!important;font-weight:800!important;letter-spacing:.25px!important}
+main th,main td{border-bottom:1px solid #e8eff7!important;padding:12px 13px!important}
+main tbody tr:nth-child(even){background:#f9fbff!important}
+main tbody tr:hover{background:#eff6ff!important}
+main .badge,main .days-badge{border-radius:999px!important;font-weight:800!important}
+main #adminSectionsNav,main .ipsen-category-bar{gap:10px!important}
+main #adminSectionsNav button,main .ipsen-category-bar button{border-radius:13px!important}
+main .toolbar{gap:12px!important}
+footer{color:#7a8da5!important;padding:25px 12px!important}
+@media(max-width:760px){header.hero-header .hero-banner{min-height:105px;max-height:145px;object-fit:cover}main{margin:12px auto!important;padding:0 10px 24px!important}main .card{border-radius:15px!important;padding:14px 11px!important;margin-bottom:13px!important}main .stats-grid{gap:9px!important}main .stat{padding:13px 11px!important;border-radius:13px!important}main .stat-value{font-size:22px!important}main button{padding:9px 11px!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+
 </style>
   <style id="ipsen-container-responsive-dossier">
   /* Vue en fiches : évite les 14 colonnes serrées et les chevauchements */
@@ -632,31 +673,7 @@ footer{padding:10px!important}
   }
   </style>
 
- <style id="ipsen-global-redesign">
-/* IPSEN LOGISTICS — interface refonte globale */
-:root{--ipsen-navy:#092b50;--ipsen-blue:#0864c5;--ipsen-green:#159b68;--ipsen-amber:#ed9b24;--ipsen-purple:#7655d9;--ipsen-bg:#edf5ff;--ipsen-ink:#102d50;--ipsen-line:#d9e6f5}
-body{background:linear-gradient(135deg,#edf5ff 0%,#f8fbff 55%,#e8f2ff 100%)!important;color:var(--ipsen-ink)!important}
-body.ipsen-modern{min-height:100vh}
-body.ipsen-modern>header.hero-header{display:none!important}
-body.ipsen-modern main{max-width:none!important;width:auto!important;margin:0 0 0 244px!important;padding:0 24px 38px!important;min-height:100vh}
-.ipsen-sidebar{position:fixed;z-index:1000;inset:0 auto 0 0;width:244px;background:linear-gradient(180deg,#071f3b,#0b3765 72%,#09294d);color:#fff;padding:22px 13px;overflow-y:auto;box-shadow:8px 0 28px #092b501c}
-.ipsen-brand{display:flex;align-items:center;justify-content:center;height:92px;margin:0 4px 22px;border-bottom:1px solid #ffffff20;color:white;font-size:24px;font-weight:900;letter-spacing:2px;text-align:center}
-.ipsen-brand small{display:block;font-size:10px;letter-spacing:5px;margin-top:4px;color:#d7e9ff}
-.ipsen-nav{display:flex;flex-direction:column;gap:6px}.ipsen-nav button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;min-height:46px;padding:10px 13px;border-radius:11px;background:transparent!important;color:#eaf3ff!important;border:1px solid transparent!important;font-size:14px;font-weight:700;box-shadow:none!important;margin:0!important;transform:none!important}.ipsen-nav button:hover,.ipsen-nav button.active{background:linear-gradient(100deg,#0871d9,#0756a4)!important;color:#fff!important;border-color:#ffffff1c!important}
-.ipsen-topbar{height:62px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px;border-bottom:1px solid #dce8f5;margin-bottom:18px;color:#365574;font-size:13px}
-.ipsen-topbar strong{color:#123a65;font-size:15px}.ipsen-welcome{min-height:112px;border-radius:18px;margin:0 0 20px;padding:24px 30px;color:#fff;background:linear-gradient(105deg,#0a4b91 0%,#176fc1 48%,#0d315a 100%);box-shadow:0 10px 26px #0b4c8b24;position:relative;overflow:hidden}
-.ipsen-welcome:after{content:'🚢  📦  🚛';position:absolute;right:26px;bottom:15px;font-size:48px;opacity:.28;letter-spacing:12px}.ipsen-welcome h1{color:#fff!important;margin:0 0 6px!important;font-size:clamp(22px,2.5vw,32px)!important}.ipsen-welcome p{color:#e3f1ff!important;margin:0!important}
-body.ipsen-modern main>.card,body.ipsen-modern main .card{border:1px solid #dce8f5!important;border-radius:17px!important;background:#fff!important;box-shadow:0 5px 18px #163d6410,0 1px 3px #163d6408!important;padding:clamp(16px,2vw,25px)!important;margin-bottom:17px!important}
-body.ipsen-modern h1,body.ipsen-modern h2,body.ipsen-modern h3{color:#103b68!important;font-weight:850!important;letter-spacing:-.02em}body.ipsen-modern h2{font-size:22px}body.ipsen-modern h3{font-size:17px;margin-top:18px}
-body.ipsen-modern button{border-radius:10px!important;min-height:38px;box-shadow:0 3px 9px #075db51a;transition:transform .16s ease,box-shadow .16s ease}body.ipsen-modern button:hover{transform:translateY(-1px);box-shadow:0 6px 15px #075db52a}
-body.ipsen-modern input,body.ipsen-modern select,body.ipsen-modern textarea{border:1px solid #cfdeee!important;border-radius:10px!important;background:#fbfdff!important;min-height:43px}body.ipsen-modern input:focus,body.ipsen-modern select:focus,body.ipsen-modern textarea:focus{outline:3px solid #bfdbfe!important;border-color:#438bd2!important}
-body.ipsen-modern .stats-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))!important;gap:14px!important}body.ipsen-modern .stat{border-radius:15px!important;background:linear-gradient(145deg,#fff,#f2f8ff)!important;border:1px solid #dce9f7!important;box-shadow:0 4px 14px #17436b0c!important}body.ipsen-modern .stat-value{color:#103c70!important}
-body.ipsen-modern .table-wrap{border:1px solid #dce7f3!important;border-radius:13px!important;box-shadow:0 2px 8px #12395a08}body.ipsen-modern table{font-size:13px!important}body.ipsen-modern th{background:#eaf2fb!important;color:#173e68!important;font-size:11px!important}body.ipsen-modern th,body.ipsen-modern td{padding:11px 12px!important;border-bottom:1px solid #e7eef6!important}body.ipsen-modern tbody tr:nth-child(even){background:#fbfdff}body.ipsen-modern tbody tr:hover{background:#eef6ff!important}
-body.ipsen-modern footer{margin-left:244px}
-.ipsen-mobile-toggle{display:none!important}
-@media(max-width:900px){body.ipsen-modern main{margin-left:0!important;padding:0 14px 28px!important}.ipsen-sidebar{width:250px;transform:translateX(-105%);transition:transform .22s ease}.ipsen-sidebar.open{transform:translateX(0)}.ipsen-mobile-toggle{display:inline-flex!important;align-items:center;justify-content:center;background:#0a5cae!important;color:white!important}.ipsen-topbar{height:58px}.ipsen-welcome:after{font-size:32px;right:12px}.ipsen-welcome{padding:20px}}
-@media(max-width:560px){body.ipsen-modern main{padding:0 9px 20px!important}.ipsen-welcome{min-height:96px;padding:17px}.ipsen-welcome:after{display:none}body.ipsen-modern .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}body.ipsen-modern .stat{padding:13px!important}body.ipsen-modern .stat-value{font-size:22px!important}.ipsen-topbar strong{font-size:13px}}
-</style></head>
+ </head>
  <body>
   <header class="hero-header">
    <img class="hero-banner" src="banniere_ipsen.png" alt="IPSEN Logistics — Portail clients" onerror="this.style.display='none'">
@@ -5678,36 +5695,5 @@ form.addEventListener("submit", async (e) => {
   if (!error && profile) await loadPortal(session.user, profile);
 })();
 </script>
- <script id="ipsen-modern-shell">
-(()=>{
- const main=document.querySelector('main'); if(!main)return;
- let mounted=false;
- function mount(){
-  if(mounted||!(/Dashboard Admin|Gestion des conteneurs|Gestion du stock/.test(main.innerText)||main.querySelector('#logout')))return;
-  mounted=true;document.body.classList.add('ipsen-modern');
-  const side=document.createElement('aside');side.className='ipsen-sidebar';side.innerHTML='<div class="ipsen-brand"><div>IPSEN<small>LOGISTICS</small></div></div><nav class="ipsen-nav" aria-label="Navigation principale"></nav>';
-  const nav=side.querySelector('nav');
-  const toggle=document.createElement('button');toggle.className='ipsen-mobile-toggle';toggle.type='button';toggle.textContent='☰';toggle.setAttribute('aria-label','Ouvrir le menu');
-  const top=document.createElement('div');top.className='ipsen-topbar';top.innerHTML='<div></div><div><strong>IPSEN LOGISTICS</strong>　·　Espace de gestion</div>';
-  top.firstElementChild.appendChild(toggle);toggle.addEventListener('click',()=>side.classList.toggle('open'));
-  const welcome=document.createElement('section');welcome.className='ipsen-welcome';welcome.innerHTML='<h1>Bienvenue dans votre espace IPSEN</h1><p>Gestion des conteneurs, des stocks et des opérations logistiques</p>';
-  main.insertBefore(top,main.firstChild);main.insertBefore(welcome,top.nextSibling);
-  const icons=['⌂','▣','⬡','▤','⇄','▦','▥','▤','▧','⚙'];
-  const keys=[['Dashboard','dashboard','tableau de bord'],['Conteneurs','conteneur','escale'],['Stock extérieur','stock','stock'],['Stock intérieur','intérieur','intérieur'],['Dépotage','dépotage','dépotage'],['Transalia / Bons','transalia','transalia'],['Pointage','pointage','pointage'],['Rapports','rapport','rapport'],['Clients','client','client'],['Paramètres','paramètre','paramètre']];
-  const headings=[...main.querySelectorAll('h1,h2,h3,h4')].filter(h=>h.offsetParent!==null);
-  const targets=[];
-  keys.forEach((item,i)=>{
-   const h=headings.find(x=>{const t=x.textContent.toLowerCase();return t.includes(item[1])||t.includes(item[2])});
-   if(!h)return;const target=h.closest('.card,section,[id]')||h; if(target===welcome||target===top)return;
-   if(targets.some(x=>x.target===target))return;targets.push({label:item[0],icon:icons[i],target});
-  });
-  if(!targets.length){const fallback=headings.filter(h=>h!==welcome.querySelector('h1')).slice(0,12);fallback.forEach((h,i)=>targets.push({label:h.textContent.trim().slice(0,34)||'Section',icon:icons[i%icons.length],target:h.closest('.card,section,[id]')||h}));}
-  targets.forEach((it,i)=>{const b=document.createElement('button');b.type='button';b.innerHTML='<span style="font-size:19px;width:22px;text-align:center">'+it.icon+'</span><span></span>';b.lastElementChild.textContent=it.label;b.addEventListener('click',()=>{it.target.scrollIntoView({behavior:'smooth',block:'start'});side.classList.remove('open');nav.querySelectorAll('button').forEach(x=>x.classList.remove('active'));b.classList.add('active')});if(i===0)b.classList.add('active');nav.appendChild(b)});
-  document.body.insertBefore(side,main);
-  const observer=new MutationObserver(()=>{if(!document.body.classList.contains('ipsen-modern'))return;});observer.observe(main,{childList:true,subtree:true});
- }
- const watch=new MutationObserver(mount);watch.observe(main,{childList:true,subtree:true,characterData:true});mount();setTimeout(mount,700);setTimeout(mount,1800);
-})();
-</script>
-</body>
+ </body>
 </html>
