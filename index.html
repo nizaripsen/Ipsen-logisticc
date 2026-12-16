@@ -1053,8 +1053,9 @@ function makePanel(title, admin, staff=false) {
     <h3 style="margin:0 0 8px;color:#9a3412">🚧 Dépotage des dossiers</h3>
     <p style="margin:0 0 12px;color:#64748b">Recherchez le dossier MADE. Les informations disponibles seront récupérées automatiquement ; les champs absents des anciens dossiers resteront à compléter manuellement.</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
-      <div style="flex:1 1 260px"><label for="dossierDepottageNumber">N° Dossier MADE</label><input id="dossierDepottageNumber" placeholder="Ex. ME26120001" style="margin:0"></div>
-      <button id="markDossierDepottage" type="button" class="btn-amber">🔎 Rechercher le dossier</button>
+      <div style="flex:0 1 230px;min-width:190px"><label for="depottageSearchMode">Mode de recherche</label><select id="depottageSearchMode" style="margin:0"><option value="dossier">Par N° dossier MADE</option><option value="container">Par N° conteneur (sans dossier)</option></select></div>
+      <div style="flex:1 1 300px"><label id="dossierDepottageSearchLabel" for="dossierDepottageNumber">N° Dossier MADE</label><input id="dossierDepottageNumber" placeholder="Ex. ME26120001" style="margin:0"></div>
+      <button id="markDossierDepottage" type="button" class="btn-amber">🔎 Rechercher</button>
     </div>
     <p id="dossierDepottageMsg" role="status" aria-live="polite" style="margin:10px 0 0"></p>
     <div id="dossierDepottageDetails" style="display:none;margin-top:12px"></div>
@@ -1550,6 +1551,8 @@ async function loadPortal(user, profile) {
   if(isAdmin){
     const dossierDepottageBtn=panel.querySelector("#markDossierDepottage");
     const dossierDepottageInput=panel.querySelector("#dossierDepottageNumber");
+    const depottageSearchMode=panel.querySelector("#depottageSearchMode");
+    const depottageSearchLabel=panel.querySelector("#dossierDepottageSearchLabel");
     const dossierDepottageMsg=panel.querySelector("#dossierDepottageMsg");
     const dossierDepottageDetails=panel.querySelector("#dossierDepottageDetails");
     let selectedDepottage={dossier:"",rows:[],clientId:"",pallets:null};
@@ -1606,7 +1609,7 @@ async function loadPortal(user, profile) {
         actionHtml=`<p style="color:#b45309;margin-top:12px">Les conteneurs de ce dossier n’ont pas tous le même statut (${[...stageSet].join(", ")}). Vérifiez leur transfert au parc avant de continuer.</p>`;
       }
       dossierDepottageDetails.innerHTML=`<div style="background:#f8fafc;border:1px solid #dbe5ef;border-radius:12px;padding:14px">
-        <h4 style="margin:0 0 10px;color:#173b5d">Dossier ${dossier} — ${rows.length} conteneur(s)</h4>
+        <h4 style="margin:0 0 10px;color:#173b5d">${dossier?`Dossier ${dossier}`:`Conteneur ${rows[0]?.container_number||""}`} — ${rows.length} conteneur(s)</h4>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
           ${info("Compagnie",sample.container_company)}${info("Port de provenance",sample.port_origin)}${info("Destinataire",sample.consignee)}${info("N° titre transport",sample.transport_title)}${info("Date entrée port",sample.port_entry_date)}${info("Préavis",sample.preavis_date)}${info("Nombre de colis",selectedDepottage.pallets)}${info("Entrée au parc",rows.map(r=>r.park_entry_at).filter(Boolean).map(v=>new Date(v).toLocaleString("fr-FR",{timeZone:"Africa/Tunis"})).join(" · ")||"—")}
         </div>
@@ -1670,14 +1673,16 @@ async function loadPortal(user, profile) {
         try{
           const dup=await checkEscaleDuplicate(esc,null);
           if(dup.duplicate)throw new Error(`L’escale ${esc} existe déjà dans le stock ${dup.match.stockName}.`);
-          const existing=await sb.from("stock_records").select("id").eq("num_dossier",dossier).limit(1);
-          if(existing.error)throw existing.error;
-          if(existing.data?.length)throw new Error("Une escale est déjà enregistrée pour ce dossier. Vérifiez le stock avant de recommencer.");
+          if(dossier){
+            const existing=await sb.from("stock_records").select("id").eq("num_dossier",dossier).limit(1);
+            if(existing.error)throw existing.error;
+            if(existing.data?.length)throw new Error("Une escale est déjà enregistrée pour ce dossier. Vérifiez le stock avant de recommencer.");
+          }
           const parkEntryDates=rows.map(r=>r.park_entry_at).filter(Boolean).map(v=>new Date(v)).filter(d=>Number.isFinite(d.getTime()));
           if(parkEntryDates.length!==rows.length)throw new Error("La date d’entrée au parc manque pour au moins un conteneur. Vérifiez les mouvements avant de créer l’escale.");
           const firstParkEntryAt=new Date(Math.min(...parkEntryDates.map(d=>d.getTime())));
           const parkEntryDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Tunis",year:"numeric",month:"2-digit",day:"2-digit"}).format(firstParkEntryAt);
-          const payload={client_id:clientId,esc,rub:null,date_entree:parkEntryDate,colis,poids_brut:weight,statut:"En cours",date_sortie:null,num_dossier:dossier};
+          const payload={client_id:clientId,esc,rub:null,date_entree:parkEntryDate,colis,poids_brut:weight,statut:"En cours",date_sortie:null,num_dossier:dossier||null};
           const portIds=rows.map(r=>r.id).filter(Boolean);
           const movementIds=rows.map(r=>r.container_movement_id).filter(Boolean);
           if(portIds.length){
@@ -1706,7 +1711,7 @@ async function loadPortal(user, profile) {
             if(cleaned.error)throw new Error("L’escale est créée en stock, mais l’état VIDE n’a pas pu être enregistré pour tous les conteneurs : "+cleaned.error.message);
             r.movement_notes=updatedNotes;
           }
-          dossierDepottageMsg.textContent=`Succès : escale ${esc} créée en stock pour le dossier ${dossier}. ${colis} colis · ${weight} kg.`;
+          dossierDepottageMsg.textContent=`Succès : escale ${esc} créée en stock ${dossier?`pour le dossier ${dossier}`:`à partir du conteneur ${rows[0]?.container_number||""} (sans dossier MADE)`}. ${colis} colis · ${weight} kg.`;
           dossierDepottageMsg.style.color="#166534";
           dossierDepottageDetails.style.display="none";
           dossierDepottageInput.value="";
@@ -1718,17 +1723,30 @@ async function loadPortal(user, profile) {
         }
       });
     }
+    const updateDepottageSearchMode=()=>{
+      const byContainer=depottageSearchMode?.value==="container";
+      if(depottageSearchLabel)depottageSearchLabel.textContent=byContainer?"N° Conteneur":"N° Dossier MADE";
+      if(dossierDepottageInput){dossierDepottageInput.placeholder=byContainer?"Ex. MSCU1234567":"Ex. ME26120001";dossierDepottageInput.value="";}
+      if(dossierDepottageBtn)dossierDepottageBtn.textContent=byContainer?"🔎 Rechercher le conteneur":"🔎 Rechercher le dossier";
+      dossierDepottageDetails.style.display="none";
+      dossierDepottageMsg.textContent="";
+    };
+    depottageSearchMode?.addEventListener("change",updateDepottageSearchMode);
     dossierDepottageBtn?.addEventListener("click",async()=>{
-      const dossier=dossierDepottageInput.value.trim().toUpperCase().replace(/\s+/g,"");
-      if(!dossier){dossierDepottageMsg.textContent="Saisissez un numéro de dossier MADE.";dossierDepottageMsg.style.color="#b91c1c";dossierDepottageInput.focus();return;}
+      const searchValue=dossierDepottageInput.value.trim().toUpperCase().replace(/\s+/g,"");
+      const byContainer=depottageSearchMode?.value==="container";
+      const dossier=byContainer?"":searchValue;
+      if(!searchValue){dossierDepottageMsg.textContent=byContainer?"Saisissez un numéro de conteneur.":"Saisissez un numéro de dossier MADE.";dossierDepottageMsg.style.color="#b91c1c";dossierDepottageInput.focus();return;}
       dossierDepottageBtn.disabled=true;dossierDepottageMsg.textContent="Recherche des conteneurs présents au parc IPSEN…";dossierDepottageMsg.style.color="#475569";dossierDepottageDetails.style.display="none";
       try{
-        // Le dépotage commence uniquement après l'entrée physique au parc.
-        // La référence principale est donc le mouvement IPSEN, pas la ligne du port.
-        const found=await sb.from("container_movements").select("id,container_number,container_company,container_type,dossier_number,transport_title,entry_at,exit_at,truck_registration,has_damage,notes").ilike("dossier_number",dossier).limit(1000);
+        // Recherche au choix par dossier MADE ou par conteneur, uniquement parmi les mouvements encore ouverts au parc.
+        let foundQuery=sb.from("container_movements").select("id,container_number,container_company,container_type,dossier_number,transport_title,entry_at,exit_at,truck_registration,has_damage,notes");
+        foundQuery=byContainer?foundQuery.ilike("container_number",searchValue):foundQuery.ilike("dossier_number",dossier).limit(1000);
+        const found=await foundQuery;
         if(found.error)throw found.error;
         const parkMovements=(found.data||[]).filter(m=>!m.exit_at);
-        if(!parkMovements.length)throw new Error("Aucun conteneur de ce dossier n’est actuellement au parc IPSEN. Vérifiez son entrée au parc dans « État des conteneurs ».");
+        if(!parkMovements.length)throw new Error(byContainer?"Ce conteneur n’est pas actuellement au parc IPSEN. Vérifiez son entrée dans « État des conteneurs ».":"Aucun conteneur de ce dossier n’est actuellement au parc IPSEN. Vérifiez son entrée au parc dans « État des conteneurs ».");
+        if(byContainer&&parkMovements.some(m=>isParkContainerEmpty(m.notes)))throw new Error("Ce conteneur a déjà terminé son dépotage et a été enregistré comme VIDE.");
         const numbers=[...new Set(parkMovements.map(m=>m.container_number).filter(Boolean))];
         const portResult=await sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,dossier_number,port_origin,transport_title,consignee,pallets_count").in("container_number",numbers).limit(1000);
         if(portResult.error)throw portResult.error;
@@ -1737,20 +1755,22 @@ async function loadPortal(user, profile) {
           const port=portByNumber.get(String(m.container_number||"").trim().toUpperCase())||{};
           return {...port,id:port.id||null,container_movement_id:m.id,container_number:m.container_number,
             container_company:m.container_company||port.container_company||null,container_type:m.container_type||port.container_type||null,
-            dossier_number:m.dossier_number||port.dossier_number||dossier,transport_title:m.transport_title||port.transport_title||null,
+            dossier_number:m.dossier_number||port.dossier_number||dossier||null,transport_title:m.transport_title||port.transport_title||null,
             consignee:port.consignee||null,pallets_count:port.pallets_count??null,
             port_origin:port.port_origin||null,preavis_date:port.preavis_date||null,port_entry_date:port.port_entry_date||null,
             park_entry_at:m.entry_at,truck_registration:m.truck_registration,has_damage:m.has_damage,movement_notes:m.notes||null,
             stage:port.stage||((getDepottageStartedAt(m.notes)?"depotage_in_progress":"transferred"))};
         });
-        const existing=await sb.from("stock_records").select("id,esc,statut").eq("num_dossier",dossier).limit(1);
-        if(existing.error)throw existing.error;
-        if(existing.data?.length){
-          const item=existing.data[0];
-          throw new Error(`Une escale (${item.esc||"sans numéro"}) existe déjà dans le stock pour ce dossier. Statut : ${item.statut||"—"}.`);
+        if(dossier){
+          const existing=await sb.from("stock_records").select("id,esc,statut").eq("num_dossier",dossier).limit(1);
+          if(existing.error)throw existing.error;
+          if(existing.data?.length){
+            const item=existing.data[0];
+            throw new Error(`Une escale (${item.esc||"sans numéro"}) existe déjà dans le stock pour ce dossier. Statut : ${item.statut||"—"}.`);
+          }
         }
         renderDepottageDetails(rows,dossier);
-        dossierDepottageMsg.textContent=`Dossier trouvé au parc IPSEN : ${rows.length} conteneur(s) présent(s), prêt(s) pour le dépotage.`;
+        dossierDepottageMsg.textContent=byContainer?`Conteneur ${searchValue} trouvé au parc IPSEN, prêt pour le dépotage.`:`Dossier trouvé au parc IPSEN : ${rows.length} conteneur(s) présent(s), prêt(s) pour le dépotage.`;
         dossierDepottageMsg.style.color="#166534";
       }catch(err){
         dossierDepottageMsg.textContent=err.message||"Recherche impossible.";
