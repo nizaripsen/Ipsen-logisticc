@@ -4274,7 +4274,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
       <input id="cSearch" style="flex:1;min-width:220px" placeholder="Recherche rapide : N° conteneur, compagnie, statut…" aria-label="Recherche rapide dans tous les mouvements">
       <button id="cPrintFiltered" type="button" class="btn-light">Imprimer la liste</button>
-      <button id="cPrintSelectedTransalia" type="button" class="btn-green">☑️ Corriger IPSEN → TRANSALIA + générer le bon</button>
+      <button id="cPrintSelectedTransalia" type="button" class="btn-green">☑️ Corriger IPSEN → TRANSALIA + nouveau bon</button>
       <button id="cPrintTodayByCompany" type="button" class="btn-green">📄 Sorties du jour — par compagnie</button>
       <button id="cResetFilters" type="button" class="btn-light">Réinitialiser</button>
     </div>
@@ -4800,7 +4800,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
   el("cPrintDossier")?.addEventListener("click",printDossierSheet);
   function updateSelectedTransaliaButton(){
     const b=el("cPrintSelectedTransalia");
-    if(b)b.textContent=`☑️ Corriger IPSEN → TRANSALIA (${selectedTransaliaIds.size}) + bon`;
+    if(b)b.textContent=`☑️ Corriger IPSEN → TRANSALIA (${selectedTransaliaIds.size}) + nouveau bon`;
   }
   async function printSelectedTransalia(){
     const selected=movements.filter(m=>selectedTransaliaIds.has(String(m.id)));
@@ -4814,14 +4814,15 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     const numbers=selected.map(m=>m.container_number).join("\n");
     if(!window.confirm(`Confirmer la correction de ${selected.length} conteneur(s) ?\n\n${numbers}\n\nLe transporteur sera corrigé de IPSEN vers TRANSALIA et les conteneurs seront rattachés à un bon TRANSALIA. Les dates, matricules, dégâts et mouvements resteront inchangés.`))return;
 
-    let code=activeTransaliaIntervention?.code;
-    if(!code){
-      const now=new Date();
-      const stamp=now.toISOString().replace(/[-:TZ.]/g,"").slice(0,14);
-      code="TR-"+stamp;
-      activeTransaliaIntervention={code,started_at:now.toISOString()};
-      try{localStorage.setItem("ipsen_transalia_intervention",JSON.stringify(activeTransaliaIntervention));}catch(_){}
-    }
+    // Chaque validation depuis la sélection crée un bon indépendant.
+    // Ne jamais réutiliser l'intervention ouverte : cela fusionnerait plusieurs sélections.
+    const now=new Date();
+    const stamp=new Intl.DateTimeFormat("en-CA",{
+      timeZone:"Africa/Tunis",year:"numeric",month:"2-digit",day:"2-digit",
+      hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"
+    }).format(now).replace(/[^0-9]/g,"");
+    const uniqueSuffix=Math.random().toString(36).slice(2,8).toUpperCase();
+    const code="TR-"+stamp+"-"+uniqueSuffix;
 
     const button=el("cPrintSelectedTransalia");
     if(button){button.disabled=true;button.textContent="Correction en cours…";}
@@ -4832,8 +4833,10 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
         .in("id",ids);
       if(error)throw error;
       selected.forEach(m=>{m.handled_by="TRANSALIA";m.intervention_code=code;});
-      el("cMsg").textContent=`Correction enregistrée : ${selected.length} conteneur(s) rattaché(s) à l’intervention ${code}.`;
+      el("cMsg").textContent=`Nouveau bon TRANSALIA créé : ${code} (${selected.length} conteneur(s)). Les anciens bons sont conservés.`;
+      selectedTransaliaIds.clear();
       await refresh();
+      updateSelectedTransaliaButton();
       updateTransaliaInterventionUI();
       renderTransaliaArchive();
       renderTransaliaArchive("Admin");
