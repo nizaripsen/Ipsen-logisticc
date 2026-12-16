@@ -2866,6 +2866,7 @@ async function addContainerPortModule(parent) {
         <div><label for="portType">Type *</label><select id="portType"><option value="20" selected>20 pieds</option><option value="40">40 pieds</option><option value="45">45 pieds</option></select></div>
         <div><label for="portPreavis">Date du préavis *</label><input id="portPreavis" type="date"></div>
         <div><label for="portGateIn">Date d'entrée au port *</label><input id="portGateIn" type="date"></div>
+        <div><label for="portDossierNumber">N° Dossier MADE</label><input id="portDossierNumber" type="text" placeholder="Ex. ME26120005" autocomplete="off"><small style="display:block;color:#52677d;margin-top:4px">Saisissez le même numéro que les conteneurs déjà enregistrés au parc pour les rattacher au même dossier.</small></div>
       </div>
       <button id="portSave" type="button" class="btn-green">Enregistrer au port</button>
       <p id="portMsg" role="status" style="font-weight:800;padding:8px 10px;border-radius:8px;white-space:normal" aria-live="polite"></p>
@@ -3770,6 +3771,7 @@ async function addContainerPortModule(parent) {
   el("portSave").addEventListener("click",async()=>{
     const number=el("portNumber").value.trim().toUpperCase().replace(/\s+/g,"");
     const company=el("portCompany").value,type=el("portType").value,preavis=el("portPreavis").value,gate=el("portGateIn").value;
+    const dossier=el("portDossierNumber").value.trim().toUpperCase().replace(/\s+/g,"");
     if(!/^[A-Z]{4}[A-Z0-9]{7}$/.test(number)){el("portMsg").textContent="Numéro invalide : 4 lettres + 7 caractères.";return;}
     if(!company||!preavis||!gate){el("portMsg").textContent="Complétez la compagnie, le préavis et la date d'entrée au port.";return;}
     if(gate<preavis){el("portMsg").textContent="L'entrée au port ne peut pas précéder le préavis.";return;}
@@ -3779,10 +3781,20 @@ async function addContainerPortModule(parent) {
       const alreadyInPark=await getAlreadyInPark([number]);
       if(alreadyInPark.has(number)){el("portMsg").textContent="Ce conteneur existe déjà dans État des conteneurs au parc (il est encore au parc IPSEN). Il ne sera pas ajouté au port.";return;}
       const {data:userData}=await sb.auth.getUser();
-      const {error}=await sb.from("container_port_tracking").insert({container_number:number,container_company:company,container_type:type,preavis_date:preavis,port_entry_date:gate,stage:"at_port",created_by:userData.user?.id});
+      if(!userData?.user)throw new Error("Session expirée. Reconnectez-vous.");
+      let linkedParkCount=0;
+      if(dossier){
+        const {data:parkRows,error:parkDossierError}=await sb.from("container_movements")
+          .select("id,container_number").ilike("dossier_number",dossier).is("exit_at",null).limit(1000);
+        if(parkDossierError)throw new Error("Vérification du dossier dans le parc impossible : "+parkDossierError.message);
+        linkedParkCount=(parkRows||[]).length;
+      }
+      const {error}=await sb.from("container_port_tracking").insert({container_number:number,container_company:company,container_type:type,preavis_date:preavis,port_entry_date:gate,stage:"at_port",created_by:userData.user.id,dossier_number:dossier||null});
       if(error)throw error;
-      el("portNumber").value="";el("portPreavis").value="";el("portGateIn").value="";
-      el("portMsg").textContent=`${number} enregistré au port.`;
+      el("portNumber").value="";el("portPreavis").value="";el("portGateIn").value="";el("portDossierNumber").value="";
+      el("portMsg").textContent=dossier
+        ? (linkedParkCount?`✓ ${number} enregistré au port et rattaché au dossier ${dossier}. ${linkedParkCount} conteneur(s) du même dossier sont déjà au parc IPSEN.`:`${number} enregistré au port avec le dossier ${dossier}. Le lien sera visible dans l’historique complet dès que les autres conteneurs portent le même numéro de dossier.`)
+        : `${number} enregistré au port sans numéro de dossier.`;
       await refresh();
     }catch(err){el("portMsg").textContent="Enregistrement impossible : "+(err.message||"vérifiez SQL/RLS.");}
     finally{btn.disabled=false;}
