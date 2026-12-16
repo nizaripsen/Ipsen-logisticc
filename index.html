@@ -1643,7 +1643,8 @@ async function loadPortal(user, profile) {
           rows.forEach(r=>r.stage="depotage_in_progress");
           dossierDepottageMsg.textContent=`Dépotage démarré pour le dossier ${dossier}. L’état est maintenant visible par Admin et Staff.`;
           dossierDepottageMsg.style.color="#166534";
-          await refresh();
+          // Le module Dépotage n'a pas de fonction refresh() dans cette portée.
+          // Les mises à jour Supabase sont déjà confirmées : réafficher les lignes mises à jour.
           renderDepottageDetails(rows,dossier,false);
         }catch(err){
           dossierDepottageMsg.textContent="Démarrage impossible : "+(err.message||"Erreur Supabase.");
