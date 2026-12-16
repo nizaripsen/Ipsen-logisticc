@@ -3501,6 +3501,13 @@ async function addContainerPortModule(parent) {
       const detailTd=document.createElement("td");detailTd.colSpan=10;
       const detailBox=document.createElement("div");detailBox.className="port-dossier-detail-box";
       const detailTitle=document.createElement("div");detailTitle.className="port-dossier-detail-title";detailTitle.textContent="Détail des conteneurs du dossier "+(sample.dossier_number||"Sans dossier");detailBox.appendChild(detailTitle);
+      const addMissingBtn=document.createElement("button");
+      addMissingBtn.type="button";
+      addMissingBtn.className="btn-green";
+      addMissingBtn.textContent="＋ Ajouter un conteneur oublié à ce dossier";
+      addMissingBtn.style.margin="0 0 12px";
+      addMissingBtn.addEventListener("click",()=>addMissingContainerToDossier(allForDossier,sample,addMissingBtn));
+      detailBox.appendChild(addMissingBtn);
       const detailTable=document.createElement("table");detailTable.className="port-dossier-detail-table";
       const detailHead=document.createElement("thead");detailHead.innerHTML="<tr><th>Conteneur</th><th>Compagnie</th><th>Type</th><th>Jours au port</th><th>Franchise restante</th><th>N° de titre de transport</th><th>Action</th></tr>";detailTable.appendChild(detailHead);
       const detailBody=document.createElement("tbody");
@@ -3527,6 +3534,62 @@ async function addContainerPortModule(parent) {
     });
     if(!active.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=9;td.textContent="Aucun dossier actuellement au port.";tr.appendChild(td);activeRows.appendChild(tr);}
 
+  }
+  async function addMissingContainerToDossier(dossierRecords,sample,button){
+    const dossier=String(sample?.dossier_number||"").trim();
+    if(!dossier){alert("Ce dossier n'a pas de numéro MADE. Impossible d'y ajouter un conteneur automatiquement.");return;}
+    const number=String(prompt(`Ajouter un conteneur oublié au dossier ${dossier}.\\n\\nNuméro du conteneur :`)||"").trim().toUpperCase();
+    if(!number)return;
+    if(!/^[A-Z]{4}[A-Z0-9]{7}$/.test(number)){
+      alert("Numéro invalide. Format attendu : 4 lettres suivies de 7 lettres/chiffres.");
+      return;
+    }
+    if(records.some(r=>String(r.container_number||"").trim().toUpperCase()===number)){
+      alert(`Le conteneur ${number} existe déjà dans le suivi du port. Aucun doublon ajouté.`);
+      return;
+    }
+    const typeDefault=["20","40","45"].includes(String(sample.container_type))?String(sample.container_type):"20";
+    const typeRaw=String(prompt("Type du conteneur : 20, 40 ou 45 pieds",typeDefault)||"").trim();
+    if(!["20","40","45"].includes(typeRaw)){alert("Type invalide. Choisissez 20, 40 ou 45.");return;}
+    const portDate=String(prompt("Date d'entrée au port (AAAA-MM-JJ) :",sample.port_entry_date||today())||"").trim();
+    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(portDate)||Number.isNaN(new Date(portDate+"T00:00:00").getTime())){
+      alert("Date d'entrée au port invalide.");
+      return;
+    }
+    if(!window.confirm(`Confirmer l'ajout de ${number} (${typeRaw} pieds) au dossier ${dossier} ?\\nCompagnie : ${sample.container_company||"—"}\\nDate d'entrée au port : ${portDate}`))return;
+    const oldText=button.textContent;button.disabled=true;button.textContent="Ajout en cours…";
+    try{
+      const {data:userData,error:userError}=await sb.auth.getUser();
+      if(userError)throw userError;
+      if(!userData?.user)throw new Error("Session expirée. Reconnectez-vous.");
+      const {data:existingMovement,error:movementError}=await sb.from("container_movements")
+        .select("id,container_number").ilike("container_number",number).limit(1);
+      if(movementError)throw new Error("Vérification du parc impossible : "+movementError.message);
+      if(existingMovement?.length)throw new Error(`Le conteneur ${number} figure déjà dans l'historique du parc IPSEN.`);
+      const {error}=await sb.from("container_port_tracking").insert({
+        container_number:number,
+        container_company:sample.container_company||null,
+        container_type:typeRaw,
+        preavis_date:sample.preavis_date||null,
+        port_entry_date:portDate,
+        stage:"at_port",
+        created_by:userData.user.id,
+        dossier_number:dossier,
+        port_origin:sample.port_origin||null,
+        transport_title:sample.transport_title||null,
+        consignee:sample.consignee||null,
+        pallets_count:sample.pallets_count??null
+      });
+      if(error)throw error;
+      el("portMsg").textContent=`Conteneur ${number} ajouté au dossier ${dossier}.`;
+      await refresh();
+    }catch(err){
+      const message=err?.message||"Erreur Supabase inconnue.";
+      alert("Ajout impossible : "+message);
+      el("portMsg").textContent="Ajout impossible : "+message;
+    }finally{
+      button.disabled=false;button.textContent=oldText;
+    }
   }
   async function deletePortRecord(r,button){
     if(r.stage!=="at_port"){
