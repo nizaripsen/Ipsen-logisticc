@@ -4321,6 +4321,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
   parent.appendChild(section);
   const el = id => section.querySelector("#"+id);
   let movements = [];
+  let portTrackingByMovement = new Map();
   let returnBons = [];
   let activeTransaliaIntervention = null;
   try { activeTransaliaIntervention = JSON.parse(localStorage.getItem("ipsen_transalia_intervention") || "null"); } catch (_) {}
@@ -4763,6 +4764,20 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     const {data,error}=await sb.from("container_movements").select("id,container_number,container_company,container_type,has_damage,exit_has_damage,truck_registration,exit_truck_registration,entry_at,exit_at,notes,status,handled_by,intervention_code,dossier_number,transport_title").order("entry_at",{ascending:false}).limit(500);
     if(error){el("cMsg").textContent="Tableau conteneurs indisponible. Exécutez le script SQL fourni et vérifiez les droits RLS."; return;}
     movements=data||[];
+    portTrackingByMovement=new Map();
+    const movementIds=movements.map(m=>m.id).filter(Boolean);
+    if(movementIds.length){
+      const {data:portRows,error:portReadError}=await sb.from("container_port_tracking")
+        .select("container_movement_id,port_entry_date,container_company")
+        .in("container_movement_id",movementIds);
+      if(!portReadError){
+        (portRows||[]).forEach(port=>{
+          if(port.container_movement_id)portTrackingByMovement.set(String(port.container_movement_id),port);
+        });
+      }else{
+        console.warn("Lecture des dates d'arrivée au port indisponible (RLS) :",portReadError.message);
+      }
+    }
     updateDossierSuggestions();
     await refreshReturnBons();
     const today=new Intl.DateTimeFormat("en-CA", {timeZone:"Africa/Tunis", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
@@ -4857,6 +4872,23 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
   function isParkContainerEmpty(notes){
     return String(notes||"").includes("[[IPSEN_CONTENEUR_VIDE]]");
   }
+  function portStayInfo(movement){
+    const port=portTrackingByMovement.get(String(movement.id));
+    if(!port?.port_entry_date)return {date:"—",days:"—",franchise:"—"};
+    const endDate=movement.exit_at?tunisDateKey(movement.exit_at):todayTunisKey();
+    const startDate=String(port.port_entry_date).slice(0,10);
+    const start=new Date(startDate+"T00:00:00Z"),end=new Date(endDate+"T00:00:00Z");
+    const days=Number.isFinite(start.getTime())&&Number.isFinite(end.getTime())
+      ?Math.max(0,Math.floor((end-start)/86400000)):null;
+    if(days===null)return {date:startDate,days:"—",franchise:"—"};
+    const company=String(port.container_company||movement.container_company||"").trim().toUpperCase();
+    const franchiseDays=["AKKON","CTN"].includes(company)?25:12;
+    const remaining=franchiseDays-days;
+    const franchise=remaining>0
+      ?`${remaining} jour(s) restant(s)`
+      :remaining===0?"0 jour — échéance aujourd’hui":`${Math.abs(remaining)} jour(s) dépassé(s)`;
+    return {date:startDate,days:`${days} jour(s)`,franchise};
+  }
   function renderRows(){
     const normalizeSearch = value => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const q=normalizeSearch(el("cSearch").value), tbody=el("cRows"); tbody.replaceChildren();
@@ -4903,7 +4935,9 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
         ["Compagnie",x.container_company||"—"], ["Type",x.container_type?`${x.container_type} pieds`:"—"],
         ["Dégâts entrée",x.has_damage??"—"], ["Dégâts sortie",x.exit_has_damage??(x.exit_at?"Non renseigné":"—")],
         ["Matricule entrée",x.truck_registration||"—"], ["Matricule sortie",x.exit_truck_registration|| (x.exit_at?"Non renseigné":"—")],
-        ["Entrée",formatDate(x.entry_at)], ["Sortie",formatDate(x.exit_at)], ["Durée",duration(x.entry_at,x.exit_at)], ["Statut",x.exit_at?"Sorti":(getParkDepottageStartedAt(x.notes)?"EN COURS DE DÉPOTAGE":(isParkContainerEmpty(x.notes)?"VIDE":"Dans le parc"))]
+        ["Entrée",formatDate(x.entry_at)], ["Sortie",formatDate(x.exit_at)], ["Durée",duration(x.entry_at,x.exit_at)],
+        ["Date entrée au port",portStayInfo(x).date], ["Jours au port",portStayInfo(x).days], ["Franchise restante",portStayInfo(x).franchise],
+        ["Statut",x.exit_at?"Sorti":(getParkDepottageStartedAt(x.notes)?"EN COURS DE DÉPOTAGE":(isParkContainerEmpty(x.notes)?"VIDE":"Dans le parc"))]
       ];
       vals.forEach(([label,value])=>{
         const td=document.createElement("td"); td.dataset.label=label;
