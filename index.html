@@ -4936,7 +4936,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
         ["Dégâts entrée",x.has_damage??"—"], ["Dégâts sortie",x.exit_has_damage??(x.exit_at?"Non renseigné":"—")],
         ["Matricule entrée",x.truck_registration||"—"], ["Matricule sortie",x.exit_truck_registration|| (x.exit_at?"Non renseigné":"—")],
         ["Entrée",formatDate(x.entry_at)], ["Sortie",formatDate(x.exit_at)], ["Durée",duration(x.entry_at,x.exit_at)],
-        ["Date entrée au port",portStayInfo(x).date], ["Jours au port",portStayInfo(x).days], ["Franchise restante",portStayInfo(x).franchise],
+        ["Date entrée au port",portStayInfo(x).date],
         ["Statut",x.exit_at?"Sorti":(getParkDepottageStartedAt(x.notes)?"EN COURS DE DÉPOTAGE":(isParkContainerEmpty(x.notes)?"VIDE":"Dans le parc"))]
       ];
       vals.forEach(([label,value])=>{
