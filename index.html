@@ -1520,15 +1520,26 @@ async function loadPortal(user, profile) {
       }
       listBox.innerHTML='<div style="font-weight:800;color:#9a3412;margin-bottom:8px">🚧 Dossiers en cours de dépotage</div><p style="color:#64748b">Chargement…</p>';
       listBox.scrollIntoView({behavior:"smooth",block:"nearest"});
-      const result=await sb.from("container_movements").select("id,dossier_number,container_number,container_company,entry_at,notes,exit_at").is("exit_at",null);
+      const result=await sb.from("container_movements").select("id,dossier_number,container_number,container_company,container_type,entry_at,truck_registration,has_damage,notes,exit_at,transport_title").is("exit_at",null);
       if(result.error){
         listBox.innerHTML=`<p style="color:#b91c1c">Impossible de charger la liste : ${String(result.error.message).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}</p>`;
         return;
       }
       const active=(result.data||[]).filter(m=>/\[\[IPSEN_DEPOTAGE_EN_COURS\|[^\]]+\]\]/.test(String(m.notes||"")));
+      const activeNumbers=[...new Set(active.map(m=>m.container_number).filter(Boolean))];
+      let portRows=[];
+      if(activeNumbers.length){
+        const portResult=await sb.from("container_port_tracking").select("container_number,container_company,container_type,preavis_date,port_entry_date,port_origin,transport_title,consignee,pallets_count,stage,dossier_number").in("container_number",activeNumbers).limit(1000);
+        if(portResult.error){
+          listBox.innerHTML=`<p style="color:#b91c1c">Impossible de charger les détails du manifeste : ${String(portResult.error.message).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}</p>`;
+          return;
+        }
+        portRows=portResult.data||[];
+      }
+      const portByNumber=new Map(portRows.map(p=>[String(p.container_number||"").toUpperCase(),p]));
       const groups=new Map();
       active.forEach(m=>{
-        const key=String(m.dossier_number||"Sans dossier").trim()||"Sans dossier";
+        const key=String(m.dossier_number||portByNumber.get(String(m.container_number||"").toUpperCase())?.dossier_number||"Sans dossier").trim()||"Sans dossier";
         if(!groups.has(key))groups.set(key,[]);
         groups.get(key).push(m);
       });
@@ -1537,11 +1548,17 @@ async function loadPortal(user, profile) {
       }else{
         const escHtml=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
         listBox.innerHTML=`<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><strong style="color:#9a3412">🚧 Dossiers en cours de dépotage (${groups.size})</strong><button type="button" id="closeDepottageList" class="btn-secondary">Fermer</button></div>
-          <div style="display:grid;gap:10px;margin-top:12px">${[...groups.entries()].map(([dossier,items])=>{
+          <div style="display:grid;gap:12px;margin-top:12px">${[...groups.entries()].map(([dossier,items])=>{
             const started=items.map(x=>(String(x.notes||"").match(/\[\[IPSEN_DEPOTAGE_EN_COURS\|([^\]]+)\]\]/)||[])[1]).filter(Boolean).sort()[0];
-            const containers=items.map(x=>x.container_number).filter(Boolean);
-            const company=items.find(x=>x.container_company)?.container_company||"—";
-            return `<article style="padding:12px;background:white;border:1px solid #fed7aa;border-radius:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong style="color:#173b5d">Dossier ${escHtml(dossier)}</strong><span style="color:#9a3412;font-weight:800">${items.length} conteneur(s)</span></div><div style="margin-top:6px;color:#475569">Compagnie : ${escHtml(company)}</div><div style="margin-top:6px;color:#475569">Conteneurs : ${containers.map(escHtml).join(" · ")||"—"}</div><div style="margin-top:6px;color:#64748b;font-size:12px">Début : ${started?new Date(started).toLocaleString("fr-FR",{timeZone:"Africa/Tunis"}):"—"}</div><button type="button" class="btn-amber" data-open-depotage-dossier="${escHtml(dossier)}" style="margin-top:10px">Ouvrir ce dossier</button></article>`;
+            const details=items.map(m=>({movement:m,port:portByNumber.get(String(m.container_number||"").toUpperCase())||{}}));
+            const company=details.find(x=>x.port.container_company||x.movement.container_company)?.port.container_company||details.find(x=>x.movement.container_company)?.movement.container_company||"—";
+            const firstPort=details.find(x=>Object.keys(x.port).length)?.port||{};
+            const consignee=details.find(x=>x.port.consignee)?.port.consignee||"—";
+            const palletsRecord=details.find(x=>x.port.pallets_count!==null&&x.port.pallets_count!==undefined&&String(x.port.pallets_count).trim()!=="");
+            const pallets=palletsRecord?String(palletsRecord.port.pallets_count):"—";
+            const escInfo=(label,value)=>`<div style="padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px"><small style="display:block;color:#64748b;font-size:11px;font-weight:700">${label}</small><strong style="color:#243b53">${escHtml(value||"—")}</strong></div>`;
+            const perContainer=details.map(({movement:m,port:p})=>`<div style="padding:9px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff"><strong style="color:#173b5d">${escHtml(m.container_number||"Conteneur —")}</strong><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-top:7px;font-size:12px;color:#475569"><span>Type : <b>${escHtml(m.container_type||p.container_type||"—")}</b></span><span>Immatriculation : <b>${escHtml(m.truck_registration||"—")}</b></span><span>État : <b>${m.has_damage===true?"Endommagé":m.has_damage===false?"Non endommagé":"—"}</b></span><span>Colis : <b>${escHtml(p.pallets_count??"—")}</b></span><span>Entrée port : <b>${escHtml(p.port_entry_date||"—")}</b></span><span>Préavis : <b>${escHtml(p.preavis_date||"—")}</b></span></div></div>`).join("");
+            return `<article style="padding:14px;background:white;border:1px solid #fed7aa;border-radius:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><strong style="color:#173b5d;font-size:16px">Dossier ${escHtml(dossier)}</strong><span style="color:#9a3412;font-weight:800">${items.length} conteneur(s)</span></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:7px;margin-top:10px">${escInfo("Client / Destinataire",consignee)}${escInfo("Compagnie / Transporteur",company)}${escInfo("Nombre de colis (manifeste)",pallets)}${escInfo("Port de provenance",firstPort.port_origin||"—")}${escInfo("N° titre de transport",firstPort.transport_title||items.find(x=>x.transport_title)?.transport_title||"—")}${escInfo("Date entrée au port",firstPort.port_entry_date||"—")}${escInfo("Date de préavis",firstPort.preavis_date||"—")}${escInfo("Début du dépotage",started?new Date(started).toLocaleString("fr-FR",{timeZone:"Africa/Tunis"}):"—")}</div><div style="margin-top:12px"><strong style="color:#334155">Détail des conteneurs</strong><div style="display:grid;gap:7px;margin-top:7px">${perContainer}</div></div><button type="button" class="btn-amber" data-open-depotage-dossier="${escHtml(dossier)}" style="margin-top:12px">Ouvrir ce dossier</button></article>`;
           }).join("")}</div>`;
       }
       listBox.querySelector("#closeDepottageList")?.addEventListener("click",()=>listBox.remove());
