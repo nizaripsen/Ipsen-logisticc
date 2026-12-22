@@ -761,7 +761,7 @@ function askDeliveryDetails(record, clientName) {
     overlay.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(12,28,45,.58);display:flex;align-items:center;justify-content:center;padding:16px";
     const card=document.createElement("div");
     card.style.cssText="width:min(760px,100%);max-height:94vh;overflow:auto;background:#fff;border-radius:16px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.28);font-family:Arial,sans-serif;color:#183047";
-    card.innerHTML=`<h2 style="margin:0 0 8px;color:#123b60;font-size:21px">Détails de livraison</h2><p style="margin:0 0 16px;color:#64748b">Escale : <b>${escSafe}</b>. Ajoutez un bloc pour chaque camion. Tous les champs sont facultatifs.</p><form id="deliveryDetailsForm"><div id="deliveryTruckList"></div><button type="button" id="addDeliveryTruck" style="margin-top:12px;padding:10px 14px;border:1px solid #0b756d;border-radius:8px;background:#ecfdf5;color:#0b756d;font-weight:700;cursor:pointer">＋ Ajouter un camion</button><div style="display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:20px"><button type="button" id="deliveryCancel" style="padding:10px 15px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer">Annuler</button><button type="button" id="deliverySkip" style="padding:10px 15px;border:1px solid #0b756d;border-radius:8px;background:#fff;color:#0b756d;font-weight:700;cursor:pointer">Livrer sans détails</button><button type="submit" style="padding:10px 16px;border:0;border-radius:8px;background:#0b756d;color:#fff;font-weight:700;cursor:pointer">Confirmer et préparer l'impression</button></div></form>`;
+    card.innerHTML=`<h2 style="margin:0 0 8px;color:#123b60;font-size:21px">Détails de livraison</h2><p style="margin:0 0 16px;color:#64748b">Escale : <b>${escSafe}</b>. Ajoutez un bloc pour chaque camion. Tous les champs sont facultatifs.</p><form id="deliveryDetailsForm"><div id="deliveryTruckList"></div><button type="button" id="addDeliveryTruck" style="margin-top:12px;padding:10px 14px;border:1px solid #0b756d;border-radius:8px;background:#ecfdf5;color:#0b756d;font-weight:700;cursor:pointer">＋ Ajouter un camion</button><div style="display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:20px"><button type="button" id="deliveryCancel" style="padding:10px 15px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer">Annuler</button><button type="button" id="deliverySaveDb" style="padding:10px 15px;border:1px solid #2563eb;border-radius:8px;background:#eff6ff;color:#1d4ed8;font-weight:700;cursor:pointer">💾 Enregistrer les camions</button><button type="button" id="deliverySkip" style="padding:10px 15px;border:1px solid #0b756d;border-radius:8px;background:#fff;color:#0b756d;font-weight:700;cursor:pointer">Livrer sans détails</button><button type="submit" style="padding:10px 16px;border:0;border-radius:8px;background:#0b756d;color:#fff;font-weight:700;cursor:pointer">Confirmer et préparer l'impression</button></div></form>`;
     overlay.appendChild(card);document.body.appendChild(overlay);
     const list=card.querySelector('#deliveryTruckList');
     const close=value=>{overlay.remove();resolve(value)};
@@ -800,21 +800,8 @@ function askDeliveryDetails(record, clientName) {
       list.appendChild(section);
       saveDraft();
     }
-    try{
-      const saved=JSON.parse(sessionStorage.getItem(draftKey)||"null");
-      if(Array.isArray(saved)&&saved.length){
-        restoringDraft=true;
-        saved.forEach(values=>addTruck(values));
-        restoringDraft=false;
-      }else addTruck();
-    }catch(e){addTruck();}
-    card.querySelector('#addDeliveryTruck').addEventListener('click',()=>addTruck());
-    card.querySelector('#deliveryCancel').addEventListener('click',()=>close(null));
-    card.querySelector('#deliverySkip').addEventListener('click',()=>close({details:null,popup:null}));
-    overlay.addEventListener('click',e=>{if(e.target===overlay)close(null)});
-    card.querySelector('#deliveryDetailsForm').addEventListener('submit',e=>{
-      e.preventDefault();
-      const trucks=[...list.querySelectorAll('.delivery-truck-block')].map(section=>({
+    async function collectTrucks(){
+      return [...list.querySelectorAll('.delivery-truck-block')].map(section=>({
         colis:section.querySelector('[name="colis"]').value.trim(),
         truck:section.querySelector('[name="truck"]').value.trim(),
         firstName:section.querySelector('[name="firstName"]').value.trim(),
@@ -822,8 +809,62 @@ function askDeliveryDetails(record, clientName) {
         cin:section.querySelector('[name="cin"]').value.trim(),
         damage:section.querySelector('[name="damage"]').value
       }));
+    }
+    async function saveTrucksToSupabase(showMessage=true){
+      const trucks=await collectTrucks();
+      const rows=trucks.map((t,index)=>({
+        stock_record_id:record.id,
+        client_id:record.client_id,
+        esc:String(record.esc||""),
+        truck_number:index+1,
+        packages_out:t.colis===""?null:Number(t.colis),
+        truck_registration:t.truck||null,
+        driver_last_name:t.firstName||null,
+        driver_first_name:t.lastName||null,
+        driver_cin:t.cin||null,
+        damage_status:t.damage||"Non renseigné"
+      }));
+      if(rows.length){
+        const {error}=await sb.from('stock_delivery_trucks').upsert(rows,{onConflict:'stock_record_id,truck_number'});
+        if(error){if(showMessage)alert('Enregistrement Supabase impossible : '+error.message+'\nVérifiez que la table stock_delivery_trucks et ses politiques RLS sont créées.');return false;}
+      }
+      const {error:deleteError}=await sb.from('stock_delivery_trucks').delete().eq('stock_record_id',record.id).gt('truck_number',rows.length);
+      if(deleteError){if(showMessage)alert('Les camions sont enregistrés, mais la suppression des blocs retirés a échoué : '+deleteError.message);return false;}
+      try{sessionStorage.setItem(draftKey,JSON.stringify(trucks));}catch(e){}
+      if(showMessage){const btn=card.querySelector('#deliverySaveDb');if(btn){btn.textContent='✓ Enregistré dans Supabase';setTimeout(()=>{if(btn.isConnected)btn.textContent='💾 Enregistrer les camions';},2200);}}
+      return true;
+    }
+    (async()=>{
+      try{
+        const {data,error}=await sb.from('stock_delivery_trucks').select('truck_number,packages_out,truck_registration,driver_last_name,driver_first_name,driver_cin,damage_status').eq('stock_record_id',record.id).order('truck_number',{ascending:true});
+        if(error)throw error;
+        if(Array.isArray(data)&&data.length){
+          restoringDraft=true;
+          data.forEach(row=>addTruck({colis:row.packages_out??'',truck:row.truck_registration||'',firstName:row.driver_last_name||'',lastName:row.driver_first_name||'',cin:row.driver_cin||'',damage:row.damage_status||'Non renseigné'}));
+          restoringDraft=false;
+        }else{
+          const saved=JSON.parse(sessionStorage.getItem(draftKey)||"null");
+          if(Array.isArray(saved)&&saved.length){restoringDraft=true;saved.forEach(values=>addTruck(values));restoringDraft=false;}else addTruck();
+        }
+      }catch(e){
+        console.error('Chargement des camions depuis Supabase:',e);
+        const saved=JSON.parse(sessionStorage.getItem(draftKey)||"null");
+        if(Array.isArray(saved)&&saved.length){restoringDraft=true;saved.forEach(values=>addTruck(values));restoringDraft=false;}else addTruck();
+        const note=document.createElement('p');note.style.cssText='color:#b45309;font-size:12px';note.textContent='La table de livraison Supabase n’est pas encore disponible. Exécutez le SQL fourni avant d’enregistrer.';list.parentNode.insertBefore(note,list);
+      }
+    })();
+    card.querySelector('#deliverySaveDb').addEventListener('click',async()=>{const btn=card.querySelector('#deliverySaveDb');btn.disabled=true;await saveTrucksToSupabase(true);btn.disabled=false;});
+    card.querySelector('#addDeliveryTruck').addEventListener('click',()=>addTruck());
+    card.querySelector('#deliveryCancel').addEventListener('click',()=>close(null));
+    card.querySelector('#deliverySkip').addEventListener('click',()=>close({details:null,popup:null}));
+    overlay.addEventListener('click',e=>{if(e.target===overlay)close(null)});
+    card.querySelector('#deliveryDetailsForm').addEventListener('submit',async e=>{
+      e.preventDefault();
+      const trucks=await collectTrucks();
       const popup=window.open('','_blank','width=900,height=800');
-      if(!popup){alert('Autorisez les fenêtres pop-up pour imprimer la fiche de livraison. Vos camions restent enregistrés dans cette session.');saveDraft();return;}
+      if(!popup){alert('Autorisez les fenêtres pop-up pour imprimer la fiche de livraison.');saveDraft();return;}
+      const saved=await saveTrucksToSupabase(true);
+      if(!saved){popup.close();return;}
       close({details:{trucks,draftKey},popup});
     });
   });
