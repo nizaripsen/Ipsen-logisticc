@@ -792,7 +792,7 @@ function askDeliveryDetails(record, clientName) {
 }
 
 function writeDeliveryExitSlip(popup, record, clientName, details) {
-  const safe=value=>String(value??"—").replace(/[&<>"']/ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const safe=value=>String(value??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const today=new Date().toLocaleString("fr-FR",{timeZone:"Africa/Tunis"});
   const trucks=Array.isArray(details?.trucks)?details.trucks:[];
   const total=trucks.reduce((sum,t)=>sum+(Number(t.colis)||0),0);
