@@ -747,6 +747,62 @@ function cell(value) {
   }
   return td;
 }
+function askDeliveryDetails(record, clientName) {
+  return new Promise(resolve => {
+    const escSafe=String(record.esc||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const overlay=document.createElement("div");
+    overlay.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(12,28,45,.58);display:flex;align-items:center;justify-content:center;padding:16px";
+    const card=document.createElement("div");
+    card.style.cssText="width:min(760px,100%);max-height:94vh;overflow:auto;background:#fff;border-radius:16px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.28);font-family:Arial,sans-serif;color:#183047";
+    card.innerHTML=`<h2 style="margin:0 0 8px;color:#123b60;font-size:21px">Détails de livraison</h2><p style="margin:0 0 16px;color:#64748b">Escale : <b>${escSafe}</b>. Ajoutez un bloc pour chaque camion. Tous les champs sont facultatifs.</p><form id="deliveryDetailsForm"><div id="deliveryTruckList"></div><button type="button" id="addDeliveryTruck" style="margin-top:12px;padding:10px 14px;border:1px solid #0b756d;border-radius:8px;background:#ecfdf5;color:#0b756d;font-weight:700;cursor:pointer">＋ Ajouter un camion</button><div style="display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:20px"><button type="button" id="deliveryCancel" style="padding:10px 15px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;cursor:pointer">Annuler</button><button type="button" id="deliverySkip" style="padding:10px 15px;border:1px solid #0b756d;border-radius:8px;background:#fff;color:#0b756d;font-weight:700;cursor:pointer">Livrer sans détails</button><button type="submit" style="padding:10px 16px;border:0;border-radius:8px;background:#0b756d;color:#fff;font-weight:700;cursor:pointer">Confirmer et préparer l'impression</button></div></form>`;
+    overlay.appendChild(card);document.body.appendChild(overlay);
+    const list=card.querySelector('#deliveryTruckList');
+    const close=value=>{overlay.remove();resolve(value)};
+    const inputStyle='padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;width:100%;box-sizing:border-box';
+    let truckNumber=0;
+    function addTruck(){
+      truckNumber++;
+      const section=document.createElement('section');
+      section.className='delivery-truck-block';
+      section.style.cssText='border:1px solid #d7e2ec;border-radius:12px;padding:14px;margin:12px 0;background:#f8fbfd';
+      section.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px"><b style="color:#123b60">Camion ${truckNumber}</b><button type="button" class="removeDeliveryTruck" style="border:0;background:#fee2e2;color:#991b1b;border-radius:7px;padding:7px 10px;cursor:pointer">Supprimer</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:11px"><label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">Nombre de colis sortis<input name="colis" type="number" min="0" step="1" placeholder="Nombre de colis" style="${inputStyle}"></label><label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">Matricule camion<input name="truck" type="text" placeholder="Ex. 123 TU 4567" style="${inputStyle}"></label><label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">Nom du chauffeur<input name="firstName" type="text" placeholder="Nom" style="${inputStyle}"></label><label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">Prénom du chauffeur<input name="lastName" type="text" placeholder="Prénom" style="${inputStyle}"></label><label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">N° CIN<input name="cin" type="text" inputmode="numeric" maxlength="12" placeholder="Numéro CIN" style="${inputStyle}"></label><label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">Dégâts constatés ?<select name="damage" style="${inputStyle};background:white"><option value="Non renseigné">Non renseigné</option><option value="Non">Non</option><option value="Oui">Oui</option></select></label></div>`;
+      section.querySelector('.removeDeliveryTruck').addEventListener('click',()=>{if(list.children.length===1){alert('Gardez au moins un bloc camion.');return;}section.remove();});
+      list.appendChild(section);
+    }
+    addTruck();
+    card.querySelector('#addDeliveryTruck').addEventListener('click',addTruck);
+    card.querySelector('#deliveryCancel').addEventListener('click',()=>close(null));
+    card.querySelector('#deliverySkip').addEventListener('click',()=>close({details:null,popup:null}));
+    overlay.addEventListener('click',e=>{if(e.target===overlay)close(null)});
+    card.querySelector('#deliveryDetailsForm').addEventListener('submit',e=>{
+      e.preventDefault();
+      const trucks=[...list.querySelectorAll('.delivery-truck-block')].map(section=>({
+        colis:section.querySelector('[name="colis"]').value.trim(),
+        truck:section.querySelector('[name="truck"]').value.trim(),
+        firstName:section.querySelector('[name="firstName"]').value.trim(),
+        lastName:section.querySelector('[name="lastName"]').value.trim(),
+        cin:section.querySelector('[name="cin"]').value.trim(),
+        damage:section.querySelector('[name="damage"]').value
+      }));
+      const popup=window.open('','_blank','width=900,height=800');
+      if(!popup){alert('Autorisez les fenêtres pop-up pour imprimer la fiche de livraison.');return;}
+      close({details:{trucks},popup});
+    });
+  });
+}
+
+function writeDeliveryExitSlip(popup, record, clientName, details) {
+  const safe=value=>String(value??"—").replace(/[&<>"']/ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const today=new Date().toLocaleString("fr-FR",{timeZone:"Africa/Tunis"});
+  const trucks=Array.isArray(details?.trucks)?details.trucks:[];
+  const total=trucks.reduce((sum,t)=>sum+(Number(t.colis)||0),0);
+  const rows=trucks.map((t,i)=>`<tr><td>${i+1}</td><td>${safe(t.colis||"—")}</td><td>${safe(t.firstName||"—")} ${safe(t.lastName||"")}</td><td>${safe(t.cin||"—")}</td><td>${safe(t.truck||"—")}</td><td>${safe(t.damage||"Non renseigné")}</td></tr>`).join("");
+  const logo=new URL("images.png",document.baseURI).href;
+  popup.document.open();
+  popup.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Fiche de sortie - ${safe(record.esc)}</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#183047;margin:18mm auto;max-width:190mm}header{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b756d;padding-bottom:12px}header img{max-width:150px;max-height:60px;object-fit:contain}.brand{font-weight:800;color:#123b60;letter-spacing:1px}h1{text-align:center;color:#123b60;font-size:21px;margin:25px 0 6px}.sub{text-align:center;color:#64748b;margin:0 0 22px;font-size:12px}.meta{width:100%;border-collapse:collapse;margin-bottom:18px}.meta th,.meta td,.trucks th,.trucks td{border:1px solid #cbd5e1;padding:9px;text-align:left;font-size:12px}.meta th,.trucks th{background:#edf3f8}.trucks{width:100%;border-collapse:collapse}.total{font-weight:700;margin-top:12px;text-align:right}.signatures{display:flex;justify-content:space-between;gap:30px;margin-top:65px}.sign{width:45%;border-top:1px solid #475569;text-align:center;padding-top:9px;font-size:12px}.actions{text-align:center;margin-top:25px}.actions button{padding:10px 18px;border:0;border-radius:7px;background:#0b756d;color:#fff;font-weight:700;cursor:pointer}@page{size:A4;margin:12mm}@media print{body{margin:0}.actions{display:none}}</style></head><body><header><img src="${safe(logo)}" alt="IPSEN" onerror="this.style.display='none'"><div class="brand">IPSEN LOGISTICS</div></header><h1>FICHE DE SORTIE / LIVRAISON</h1><p class="sub">Document de contrôle — ${safe(today)}</p><table class="meta"><tr><th>Client</th><td>${safe(clientName)}</td></tr><tr><th>N° ESC</th><td>${safe(record.esc)}</td></tr><tr><th>Référence RUB</th><td>${safe(record.rub||"—")}</td></tr><tr><th>Date de sortie</th><td>${safe(record.date_sortie||today)}</td></tr><tr><th>Nombre de camions</th><td>${trucks.length}</td></tr></table><table class="trucks"><thead><tr><th>Camion</th><th>Colis sortis</th><th>Nom et prénom chauffeur</th><th>CIN</th><th>Matricule camion</th><th>Dégâts</th></tr></thead><tbody>${rows}</tbody></table><p class="total">Total des colis sortis renseignés : ${total}</p><div class="signatures"><div class="sign">Signature des chauffeurs</div><div class="sign">Signature IPSEN</div></div><div class="actions"><button onclick="window.print()">Imprimer la fiche</button></div><script>window.onload=()=>window.print()<\/script></body></html>`);
+  popup.document.close();
+}
+
 function printDeliverySlip(record, clientName) {
   const safe=value=>String(value??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const date=value=>{
@@ -975,8 +1031,33 @@ function showTable(panel, records, clientNames, admin, reloadData, user, staff=f
         actionTd.appendChild(inventoryBtn);
       }
       if(admin){
-        const mark=document.createElement("button");mark.className="btn-green";mark.textContent=/livr/i.test(r.statut||"")?"✓ Livrée":"✓ Marquer comme livrée";mark.disabled=/livr/i.test(r.statut||"");
-        mark.addEventListener("click",async()=>{if(!confirm(`Marquer l'escale ${r.esc} comme livrée ?`))return;mark.disabled=true;const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Tunis",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const {error}=await sb.from("stock_records").update({statut:"Livrée",date_sortie:today}).eq("esc",r.esc).eq("client_id",r.client_id);if(error){alert("Erreur Supabase : "+error.message);mark.disabled=false;return;}if(r.emplacement && Number(r.colis)>0){const free={zone:r.emplacement,available_colis:Number(r.colis),source_esc:r.esc,status:"available"};const saved=await sb.from("vacant_locations").insert(free);if(saved.error){alert("Escale marquée comme livrée, mais l’espace libéré n’a pas pu être enregistré : "+saved.error.message+". Vérifiez la table vacant_locations.");}}await reloadData();});actionTd.appendChild(mark);
+        const alreadyDelivered=/livr/i.test(r.statut||"")||!!r.date_sortie;
+        const mark=document.createElement("button");
+        mark.className=alreadyDelivered?"btn-light":"btn-green";
+        mark.textContent=alreadyDelivered?"📝 Compléter fiche livraison":"✓ Marquer comme livrée";
+        mark.disabled=false;
+        mark.addEventListener("click",async()=>{
+          const clientName=clientNames[r.client_id]||"Client non associé";
+          // Une escale déjà livrée peut toujours recevoir une fiche de sortie
+          // ultérieurement, sans modifier à nouveau son statut ni sa date.
+          const choice=await askDeliveryDetails(r,clientName);
+          if(choice===null)return;
+          if(alreadyDelivered){
+            if(choice.details && choice.popup&&!choice.popup.closed){
+              writeDeliveryExitSlip(choice.popup,{...r,statut:"Livrée"},clientName,choice.details);
+            } else if(choice.popup&&!choice.popup.closed){
+              choice.popup.close();
+            }
+            return;
+          }
+          mark.disabled=true;
+          const today=todayTunisKey();
+          const {error}=await sb.from("stock_records").update({statut:"Livrée",date_sortie:today}).eq("esc",r.esc).eq("client_id",r.client_id);
+          if(error){if(choice.popup&&!choice.popup.closed)choice.popup.close();alert("Erreur Supabase : "+error.message);mark.disabled=false;return;}
+          if(r.emplacement && Number(r.colis)>0){const free={zone:r.emplacement,available_colis:Number(r.colis),source_esc:r.esc,status:"available"};const saved=await sb.from("vacant_locations").insert(free);if(saved.error){alert("Escale marquée comme livrée, mais l’espace libéré n’a pas pu être enregistré : "+saved.error.message+". Vérifiez la table vacant_locations.");}}
+          if(choice.details && choice.popup&&!choice.popup.closed){writeDeliveryExitSlip(choice.popup,{...r,statut:"Livrée",date_sortie:today},clientName,choice.details);}
+          await reloadData();
+        });actionTd.appendChild(mark);
         const edit=document.createElement("button");edit.className="btn-light";edit.textContent="✏️ Modifier";edit.addEventListener("click",async()=>{
           const esc=prompt("Numéro ESC :",r.esc||"");if(esc===null)return;if(!esc.trim()){alert("Le numéro ESC est obligatoire.");return;}
           const rub=prompt("Référence RUB :",r.rub||"");if(rub===null)return;
