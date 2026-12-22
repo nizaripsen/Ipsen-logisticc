@@ -747,8 +747,15 @@ function cell(value) {
   }
   return td;
 }
+window.addEventListener("message", event => {
+  if(event.data?.type === "ipsen-delivery-draft-printed" && typeof event.data.key === "string" && event.data.key.startsWith("ipsen_delivery_draft_")){
+    try{sessionStorage.removeItem(event.data.key);}catch(e){}
+  }
+});
+
 function askDeliveryDetails(record, clientName) {
   return new Promise(resolve => {
+    const draftKey = "ipsen_delivery_draft_" + String(record.esc || "unknown").replace(/[^a-zA-Z0-9_-]/g, "_");
     const escSafe=String(record.esc||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
     const overlay=document.createElement("div");
     overlay.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(12,28,45,.58);display:flex;align-items:center;justify-content:center;padding:16px";
@@ -760,17 +767,48 @@ function askDeliveryDetails(record, clientName) {
     const close=value=>{overlay.remove();resolve(value)};
     const inputStyle='padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;width:100%;box-sizing:border-box';
     let truckNumber=0;
-    function addTruck(){
+    let restoringDraft=false;
+    function saveDraft(){
+      if(restoringDraft) return;
+      const trucks=[...list.querySelectorAll('.delivery-truck-block')].map(section=>({
+        colis:section.querySelector('[name="colis"]').value,
+        truck:section.querySelector('[name="truck"]').value,
+        firstName:section.querySelector('[name="firstName"]').value,
+        lastName:section.querySelector('[name="lastName"]').value,
+        cin:section.querySelector('[name="cin"]').value,
+        damage:section.querySelector('[name="damage"]').value
+      }));
+      try{sessionStorage.setItem(draftKey,JSON.stringify(trucks));}catch(e){}
+    }
+    function addTruck(values={}){
       truckNumber++;
       const section=document.createElement('section');
       section.className='delivery-truck-block';
       section.style.cssText='border:1px solid #d7e2ec;border-radius:12px;padding:14px;margin:12px 0;background:#f8fbfd';
       section.innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px"><b style="color:#123b60">Camion ${truckNumber}</b><button type="button" class="removeDeliveryTruck" style="border:0;background:#fee2e2;color:#991b1b;border-radius:7px;padding:7px 10px;cursor:pointer">Supprimer</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:11px"><label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">Nombre de colis sortis<input name="colis" type="number" min="0" step="1" placeholder="Nombre de colis" style="${inputStyle}"></label><label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">Matricule camion<input name="truck" type="text" placeholder="Ex. 123 TU 4567" style="${inputStyle}"></label><label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">Nom du chauffeur<input name="firstName" type="text" placeholder="Nom" style="${inputStyle}"></label><label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">Prénom du chauffeur<input name="lastName" type="text" placeholder="Prénom" style="${inputStyle}"></label><label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">N° CIN<input name="cin" type="text" inputmode="numeric" maxlength="12" placeholder="Numéro CIN" style="${inputStyle}"></label><label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">Dégâts constatés ?<select name="damage" style="${inputStyle};background:white"><option value="Non renseigné">Non renseigné</option><option value="Non">Non</option><option value="Oui">Oui</option></select></label></div>`;
-      section.querySelector('.removeDeliveryTruck').addEventListener('click',()=>{if(list.children.length===1){alert('Gardez au moins un bloc camion.');return;}section.remove();});
+      section.querySelector('[name="colis"]').value=values.colis??"";
+      section.querySelector('[name="truck"]').value=values.truck??"";
+      section.querySelector('[name="firstName"]').value=values.firstName??"";
+      section.querySelector('[name="lastName"]').value=values.lastName??"";
+      section.querySelector('[name="cin"]').value=values.cin??"";
+      section.querySelector('[name="damage"]').value=values.damage||"Non renseigné";
+      section.querySelectorAll('input,select').forEach(input=>{
+        input.addEventListener('input',saveDraft);
+        input.addEventListener('change',saveDraft);
+      });
+      section.querySelector('.removeDeliveryTruck').addEventListener('click',()=>{if(list.children.length===1){alert('Gardez au moins un bloc camion.');return;}section.remove();saveDraft();});
       list.appendChild(section);
+      saveDraft();
     }
-    addTruck();
-    card.querySelector('#addDeliveryTruck').addEventListener('click',addTruck);
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(draftKey)||"null");
+      if(Array.isArray(saved)&&saved.length){
+        restoringDraft=true;
+        saved.forEach(values=>addTruck(values));
+        restoringDraft=false;
+      }else addTruck();
+    }catch(e){addTruck();}
+    card.querySelector('#addDeliveryTruck').addEventListener('click',()=>addTruck());
     card.querySelector('#deliveryCancel').addEventListener('click',()=>close(null));
     card.querySelector('#deliverySkip').addEventListener('click',()=>close({details:null,popup:null}));
     overlay.addEventListener('click',e=>{if(e.target===overlay)close(null)});
@@ -785,8 +823,8 @@ function askDeliveryDetails(record, clientName) {
         damage:section.querySelector('[name="damage"]').value
       }));
       const popup=window.open('','_blank','width=900,height=800');
-      if(!popup){alert('Autorisez les fenêtres pop-up pour imprimer la fiche de livraison.');return;}
-      close({details:{trucks},popup});
+      if(!popup){alert('Autorisez les fenêtres pop-up pour imprimer la fiche de livraison. Vos camions restent enregistrés dans cette session.');saveDraft();return;}
+      close({details:{trucks,draftKey},popup});
     });
   });
 }
@@ -798,8 +836,10 @@ function writeDeliveryExitSlip(popup, record, clientName, details) {
   const total=trucks.reduce((sum,t)=>sum+(Number(t.colis)||0),0);
   const rows=trucks.map((t,i)=>`<tr><td>${i+1}</td><td>${safe(t.colis||"—")}</td><td>${safe(t.firstName||"—")} ${safe(t.lastName||"")}</td><td>${safe(t.cin||"—")}</td><td>${safe(t.truck||"—")}</td><td>${safe(t.damage||"Non renseigné")}</td></tr>`).join("");
   const logo=new URL("images.png",document.baseURI).href;
+  const draftKey=String(details?.draftKey||"");
+  const draftKeyJson=JSON.stringify(draftKey);
   popup.document.open();
-  popup.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Fiche de sortie - ${safe(record.esc)}</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#183047;margin:18mm auto;max-width:190mm}header{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b756d;padding-bottom:12px}header img{max-width:150px;max-height:60px;object-fit:contain}.brand{font-weight:800;color:#123b60;letter-spacing:1px}h1{text-align:center;color:#123b60;font-size:21px;margin:25px 0 6px}.sub{text-align:center;color:#64748b;margin:0 0 22px;font-size:12px}.meta{width:100%;border-collapse:collapse;margin-bottom:18px}.meta th,.meta td,.trucks th,.trucks td{border:1px solid #cbd5e1;padding:9px;text-align:left;font-size:12px}.meta th,.trucks th{background:#edf3f8}.trucks{width:100%;border-collapse:collapse}.total{font-weight:700;margin-top:12px;text-align:right}.signatures{display:flex;justify-content:space-between;gap:30px;margin-top:65px}.sign{width:45%;border-top:1px solid #475569;text-align:center;padding-top:9px;font-size:12px}.actions{text-align:center;margin-top:25px}.actions button{padding:10px 18px;border:0;border-radius:7px;background:#0b756d;color:#fff;font-weight:700;cursor:pointer}@page{size:A4;margin:12mm}@media print{body{margin:0}.actions{display:none}}</style></head><body><header><img src="${safe(logo)}" alt="IPSEN" onerror="this.style.display='none'"><div class="brand">IPSEN LOGISTICS</div></header><h1>FICHE DE SORTIE / LIVRAISON</h1><p class="sub">Document de contrôle — ${safe(today)}</p><table class="meta"><tr><th>Client</th><td>${safe(clientName)}</td></tr><tr><th>N° ESC</th><td>${safe(record.esc)}</td></tr><tr><th>Référence RUB</th><td>${safe(record.rub||"—")}</td></tr><tr><th>Date de sortie</th><td>${safe(record.date_sortie||today)}</td></tr><tr><th>Nombre de camions</th><td>${trucks.length}</td></tr></table><table class="trucks"><thead><tr><th>Camion</th><th>Colis sortis</th><th>Nom et prénom chauffeur</th><th>CIN</th><th>Matricule camion</th><th>Dégâts</th></tr></thead><tbody>${rows}</tbody></table><p class="total">Total des colis sortis renseignés : ${total}</p><div class="signatures"><div class="sign">Signature des chauffeurs</div><div class="sign">Signature IPSEN</div></div><div class="actions"><button onclick="window.print()">Imprimer la fiche</button></div><script>window.onload=()=>window.print()<\/script></body></html>`);
+  popup.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Fiche de sortie - ${safe(record.esc)}</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#183047;margin:18mm auto;max-width:190mm}header{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #0b756d;padding-bottom:12px}header img{max-width:150px;max-height:60px;object-fit:contain}.brand{font-weight:800;color:#123b60;letter-spacing:1px}h1{text-align:center;color:#123b60;font-size:21px;margin:25px 0 6px}.sub{text-align:center;color:#64748b;margin:0 0 22px;font-size:12px}.meta{width:100%;border-collapse:collapse;margin-bottom:18px}.meta th,.meta td,.trucks th,.trucks td{border:1px solid #cbd5e1;padding:9px;text-align:left;font-size:12px}.meta th,.trucks th{background:#edf3f8}.trucks{width:100%;border-collapse:collapse}.total{font-weight:700;margin-top:12px;text-align:right}.signatures{display:flex;justify-content:space-between;gap:30px;margin-top:65px}.sign{width:45%;border-top:1px solid #475569;text-align:center;padding-top:9px;font-size:12px}.actions{text-align:center;margin-top:25px}.actions button{padding:10px 18px;border:0;border-radius:7px;background:#0b756d;color:#fff;font-weight:700;cursor:pointer}.done{background:#e8f7ef!important;color:#12613a!important;margin-left:8px}@page{size:A4;margin:12mm}@media print{body{margin:0}.actions{display:none}}</style></head><body><header><img src="${safe(logo)}" alt="IPSEN" onerror="this.style.display='none'"><div class="brand">IPSEN LOGISTICS</div></header><h1>FICHE DE SORTIE / LIVRAISON</h1><p class="sub">Document de contrôle — ${safe(today)}</p><table class="meta"><tr><th>Client</th><td>${safe(clientName)}</td></tr><tr><th>N° ESC</th><td>${safe(record.esc)}</td></tr><tr><th>Référence RUB</th><td>${safe(record.rub||"—")}</td></tr><tr><th>Date de sortie</th><td>${safe(record.date_sortie||today)}</td></tr><tr><th>Nombre de camions</th><td>${trucks.length}</td></tr></table><table class="trucks"><thead><tr><th>Camion</th><th>Colis sortis</th><th>Nom et prénom chauffeur</th><th>CIN</th><th>Matricule camion</th><th>Dégâts</th></tr></thead><tbody>${rows}</tbody></table><p class="total">Total des colis sortis renseignés : ${total}</p><div class="signatures"><div class="sign">Signature des chauffeurs</div><div class="sign">Signature IPSEN</div></div><div class="actions"><button onclick="window.print()">Imprimer la fiche</button><button class="done" onclick='try{if(window.opener)window.opener.postMessage({type:"ipsen-delivery-draft-printed",key:${draftKeyJson}},"*")}catch(e){};this.textContent="Brouillon effacé";this.disabled=true'>Impression terminée</button></div><script>window.onload=()=>window.print()<\/script></body></html>`);
   popup.document.close();
 }
 
