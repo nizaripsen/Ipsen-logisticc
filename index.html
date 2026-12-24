@@ -1801,7 +1801,7 @@ async function loadPortal(user, profile) {
       const cleaned=String(notes||"").replace(depottageMarkerRe,"").replace(/\[\[IPSEN_CONTENEUR_VIDE\]\]/g,"").trim();
       return `${cleaned}${cleaned?"\\n":""}${emptyContainerMarker}`;
     };
-    function renderDepottageDetails(rows,dossier,showFinishForm=false){
+    function renderDepottageDetails(rows,dossier,showFinishForm=false,finishChoice='ask'){
       selectedDepottage={dossier,rows,clientId:"",pallets:rows.find(r=>r.pallets_count!==null&&r.pallets_count!==undefined)?.pallets_count??null};
       const sample=rows[0]||{};
       const stageSet=new Set(rows.map(r=>r.stage));
@@ -1820,9 +1820,18 @@ async function loadPortal(user, profile) {
         if(!showFinishForm){
           actionHtml=`<div style="margin-top:14px;padding:14px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px">
             <div style="font-weight:800;color:#9a3412">⏳ Dépotage en cours</div>
-            <p style="margin:6px 0;color:#64748b">Le dépotage est démarré. Laissez l’équipe terminer le travail. Quand le dépotage est réellement terminé, cliquez sur le bouton ci-dessous pour saisir les informations manquantes et créer l’escale en stock.</p>
+            <p style="margin:6px 0;color:#64748b">Le dépotage est démarré. Quand il est réellement terminé, choisissez si le dossier doit entrer au stock ou si les conteneurs doivent simplement être déclarés vides.</p>
             ${startedAt?`<small style="display:block;color:#64748b;margin-bottom:10px">Début du dépotage : ${new Date(startedAt).toLocaleString("fr-FR",{timeZone:"Africa/Tunis"})}</small>`:""}
             <button id="openFinishDossierDepottage" type="button" class="btn-green">✓ Terminer le dépotage</button>
+          </div>`;
+        }else if(finishChoice==="ask"){
+          actionHtml=`<div style="margin-top:14px;padding:16px;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px">
+            <h4 style="margin:0 0 8px;color:#9a3412">Fin du dépotage — Dossier ${String(dossier||"").replace(/[&<>"']/g,"")}</h4>
+            <p style="margin:0 0 14px;color:#475569">Souhaitez-vous intégrer la marchandise de tout le dossier au stock ? Ce choix s’applique à l’ensemble du dossier.</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button id="chooseDossierStockYes" type="button" class="btn-green">Oui — Intégrer au stock</button>
+              <button id="chooseDossierStockNo" type="button" class="btn-amber">Non — Conteneurs vides</button>
+            </div>
           </div>`;
         }else{
         const clientSelect=matchedClient?`<input type="hidden" id="depottageClient" value="${String(matchedClient.id).replace(/"/g,"&quot;")}"><div style="padding:10px;background:#ecfdf5;border-radius:9px"><small>Client associé automatiquement</small><strong style="display:block">${String(matchedClient.name).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}</strong></div>`:`<label style="display:block">Client / Destinataire<select id="depottageClient" required style="width:100%"><option value="">Choisir le client…</option>${options}</select></label>`;
@@ -1833,6 +1842,7 @@ async function loadPortal(user, profile) {
           <p style="color:#64748b;font-size:13px">Les informations déjà connues sont préremplies. Complétez uniquement les champs manquants.</p>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">
             <label>N° ESC *<input id="depottageEsc" required placeholder="À compléter"></label>
+            <label>N° RUB *<input id="depottageRub" required placeholder="À compléter"></label>
             <label>Poids brut (kg) *<input id="depottageWeight" type="number" min="0" step="0.01" required placeholder="À compléter"></label>
             <label>Emplacement / Zone *<select id="depottageEmplacement" required><option value="">Choisir l’emplacement…</option><option value="Zone 1">Zone 1</option><option value="Zone 2">Zone 2</option><option value="Zone 3">Zone 3</option><option value="1W">1W</option><option value="3W">3W</option><option value="B">B</option></select></label>
             ${clientSelect}${colisField}${companyField}${titleField}
@@ -1887,10 +1897,43 @@ async function loadPortal(user, profile) {
         }
       });
       const openFinishBtn=dossierDepottageDetails.querySelector("#openFinishDossierDepottage");
-      openFinishBtn?.addEventListener("click",()=>renderDepottageDetails(rows,dossier,true));
+      openFinishBtn?.addEventListener("click",()=>renderDepottageDetails(rows,dossier,true,"ask"));
+      dossierDepottageDetails.querySelector("#chooseDossierStockYes")?.addEventListener("click",()=>renderDepottageDetails(rows,dossier,true,"stock"));
+      dossierDepottageDetails.querySelector("#chooseDossierStockNo")?.addEventListener("click",async()=>{
+        const noBtn=dossierDepottageDetails.querySelector("#chooseDossierStockNo");
+        noBtn.disabled=true;
+        dossierDepottageMsg.textContent="Enregistrement de la fin du dépotage et du statut VIDE pour tout le dossier…";
+        dossierDepottageMsg.style.color="#475569";
+        try{
+          const movementIds=rows.map(r=>r.container_movement_id).filter(Boolean);
+          const portIds=rows.map(r=>r.id).filter(Boolean);
+          if(movementIds.length!==rows.length)throw new Error("Un mouvement est manquant pour au moins un conteneur du dossier. Aucun changement n’a été confirmé.");
+          for(const r of rows){
+            const updatedNotes=withEmptyContainerMarker(r.movement_notes);
+            const saved=await sb.from("container_movements").update({notes:updatedNotes}).eq("id",r.container_movement_id).is("exit_at",null);
+            if(saved.error)throw saved.error;
+            r.movement_notes=updatedNotes;
+          }
+          if(portIds.length){
+            const updatedPort=await sb.from("container_port_tracking").update({stage:"transferred"}).in("id",portIds).eq("stage","depotage_in_progress").select("id");
+            if(updatedPort.error||!updatedPort.data||updatedPort.data.length!==portIds.length)throw new Error(updatedPort.error?.message||"Le statut des conteneurs n’a pas pu être finalisé pour tout le dossier.");
+          }
+          dossierDepottageMsg.textContent=`Succès : dépotage terminé pour le dossier ${dossier||""}. Tous les conteneurs du dossier sont maintenant marqués VIDE. Aucun enregistrement n’a été créé dans le stock.`;
+          dossierDepottageMsg.style.color="#166534";
+          dossierDepottageDetails.style.display="none";
+          dossierDepottageInput.value="";
+          await redraw();
+          await refreshFreePlaceSuggestions();
+        }catch(err){
+          dossierDepottageMsg.textContent="Finalisation impossible : "+(err.message||"Erreur Supabase.");
+          dossierDepottageMsg.style.color="#b91c1c";
+          noBtn.disabled=false;
+        }
+      });
       const finishBtn=dossierDepottageDetails.querySelector("#finishDossierDepottage");
       finishBtn?.addEventListener("click",async()=>{
         const esc=dossierDepottageDetails.querySelector("#depottageEsc").value.trim();
+        const rub=dossierDepottageDetails.querySelector("#depottageRub").value.trim();
         const weight=Number(dossierDepottageDetails.querySelector("#depottageWeight").value);
         const clientId=dossierDepottageDetails.querySelector("#depottageClient").value;
         const emplacement=dossierDepottageDetails.querySelector("#depottageEmplacement")?.value||"";
@@ -1900,8 +1943,8 @@ async function loadPortal(user, profile) {
         const titleInput=dossierDepottageDetails.querySelector("#depottageTransportTitle");
         const company=companyInput?.value.trim()||rows.find(r=>r.container_company)?.container_company||null;
         const transportTitle=titleInput?.value.trim()||rows.find(r=>r.transport_title)?.transport_title||null;
-        if(!esc||!Number.isFinite(weight)||weight<=0||!clientId||!emplacement||!Number.isFinite(colis)||colis<0){
-          dossierDepottageMsg.textContent="Complétez le numéro ESC, le poids brut, le client, l’emplacement et le nombre de colis si celui-ci manque dans le manifeste.";
+        if(!esc||!rub||!Number.isFinite(weight)||weight<=0||!clientId||!emplacement||!Number.isFinite(colis)||colis<0){
+          dossierDepottageMsg.textContent="Complétez les numéros ESC et RUB, le poids brut, le client, l’emplacement et le nombre de colis si celui-ci manque dans le manifeste.";
           dossierDepottageMsg.style.color="#b91c1c";return;
         }
         finishBtn.disabled=true;
@@ -1919,7 +1962,7 @@ async function loadPortal(user, profile) {
           if(parkEntryDates.length!==rows.length)throw new Error("La date d’entrée au parc manque pour au moins un conteneur. Vérifiez les mouvements avant de créer l’escale.");
           const firstParkEntryAt=new Date(Math.min(...parkEntryDates.map(d=>d.getTime())));
           const parkEntryDate=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Tunis",year:"numeric",month:"2-digit",day:"2-digit"}).format(firstParkEntryAt);
-          const payload={client_id:clientId,esc,rub:null,date_entree:parkEntryDate,colis,poids_brut:weight,statut:"En cours",date_sortie:null,num_dossier:dossier||null,emplacement};
+          const payload={client_id:clientId,esc,rub,date_entree:parkEntryDate,colis,poids_brut:weight,statut:"En cours",date_sortie:null,num_dossier:dossier||null,emplacement};
           const portIds=rows.map(r=>r.id).filter(Boolean);
           const movementIds=rows.map(r=>r.container_movement_id).filter(Boolean);
           if(portIds.length){
