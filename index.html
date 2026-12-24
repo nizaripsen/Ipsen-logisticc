@@ -1302,20 +1302,37 @@ async function loadPortal(user, profile) {
 
   if (isExploitant) {
     panel.querySelector("h1").textContent = "Espace Exploitant";
-    panel.querySelector("p").textContent = "Accès réservé à la saisie des conteneurs au port. Vos enregistrements sont associés automatiquement à votre compte.";
+    panel.querySelector("p").textContent = "Vous pouvez saisir les conteneurs au port et consulter l’état des conteneurs au parc, sans effectuer de modification sur le parc.";
     panel.querySelector("#stockManagementView")?.classList.add("hide");
     panel.querySelector("#containerManagementView")?.classList.add("hide");
     panel.querySelectorAll(".section-nav-button, .dashboard-button, button[id^='show']").forEach(b=>b.remove());
-    const portShortcut=document.createElement("button");
-    portShortcut.type="button";portShortcut.className="section-nav-button btn-light";
-    portShortcut.style.cssText="min-height:105px;padding:22px 18px;font-size:22px;border-radius:16px;white-space:normal;margin:12px 0";
-    portShortcut.textContent="⚓ Conteneurs au port";
-    const nav=panel.querySelector(".dashboard-grid")||panel.querySelector(".dashboard-menu")||panel.querySelector("#dashboardMenu")||panel;
-    nav.prepend(portShortcut);
+    const nav=document.createElement("nav");
+    nav.setAttribute("aria-label","Sections Exploitant");
+    nav.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:22px 0";
+    const makeExploitantShortcut=(label)=>{
+      const button=document.createElement("button");
+      button.type="button";button.className="section-nav-button btn-light";
+      button.style.cssText="min-height:100px;padding:22px 18px;font-size:21px;border-radius:16px;white-space:normal";
+      button.textContent=label;nav.appendChild(button);return button;
+    };
+    const portShortcut=makeExploitantShortcut("⚓ Conteneurs au port — saisie");
+    const parkShortcut=makeExploitantShortcut("🚛 Conteneurs au parc — consultation");
+    panel.querySelector(".toolbar")?.after(nav);
     await addContainerPortModule(panel);
+    // Le module du parc est chargé en lecture seule : aucune entrée, sortie ou suppression.
+    await addContainerModule(panel, [], true, false);
     const portView=panel.querySelector("#containerPortManagementView");
-    portView?.classList.remove("hide");
-    portShortcut.addEventListener("click",()=>portView?.scrollIntoView({behavior:"smooth",block:"start"}));
+    const parkView=panel.querySelector("#containerManagementView");
+    const showExploitantView=(showPort)=>{
+      portView?.classList.toggle("hide",!showPort);
+      parkView?.classList.toggle("hide",showPort);
+      portShortcut.className="section-nav-button "+(showPort?"btn-green":"btn-light");
+      parkShortcut.className="section-nav-button "+(!showPort?"btn-green":"btn-light");
+      (showPort?portView:parkView)?.scrollIntoView({behavior:"smooth",block:"start"});
+    };
+    portShortcut.addEventListener("click",()=>showExploitantView(true));
+    parkShortcut.addEventListener("click",()=>showExploitantView(false));
+    showExploitantView(true);
     return;
   }
 
