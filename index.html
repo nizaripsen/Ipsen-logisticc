@@ -2362,7 +2362,7 @@ async function loadPortal(user, profile) {
     panel.querySelector("#showInventoryReminderSection")?.addEventListener("click",()=>showSection("inventoryReminders"));
     panel.querySelector("#showSubcontractorPointageSection")?.addEventListener("click",()=>showSection("pointage"));
     panel.querySelector("#showTransaliaArchiveAdminSection")?.addEventListener("click",()=>{const archive=panel.querySelector("#transaliaAdminArchiveView");if(archive&&archive.parentElement!==panel)panel.appendChild(archive);showSection("transaliaArchive");renderTransaliaArchive("Admin");});
-    panel.querySelector("#showTransaliaSheetsSection")?.addEventListener("click",()=>{showSection("transaliaSheets");loadTransaliaSheets();});
+    panel.querySelector("#showTransaliaSheetsSection")?.addEventListener("click",()=>{const sheets=panel.querySelector("#transaliaOperationSheetsView");if(sheets&&sheets.parentElement!==panel)panel.appendChild(sheets);showSection("transaliaSheets");loadTransaliaSheets();});
     // Fiches opérations TRANSALIA — accès et gestion réservés au rôle admin.
     if(isAdmin){
       const ts=id=>panel.querySelector("#"+id);
