@@ -2260,34 +2260,35 @@ async function loadPortal(user, profile) {
     const mainNav=panel.querySelector("#adminSectionsNav");
     if(mainNav && !mainNav.dataset.grouped){
       const buttonIds={
-        containers:["showContainersSection","showPortContainersSection","showFullContainerHistorySection","showTransitContainersSection","showTrackingDashboard"],
+        containers:["showContainersSection","showPortContainersSection","showTransitContainersSection","showFullContainerHistorySection","showTrackingDashboard"],
         stock:["showStockSection","showInteriorStockSection","showVacantLocationsSection"],
-        admin:["showReturnBonsSection","showSubcontractorPointageSection","showExitRequestsSection","showInventoryReminderSection","showTransaliaArchiveAdminSection","showTransaliaSheetsSection"]
+        transalia:["showReturnBonsSection","showTransaliaArchiveAdminSection","showTransaliaSheetsSection"],
+        admin:["showSubcontractorPointageSection","showExitRequestsSection","showInventoryReminderSection"]
       };
       const allButtons=new Map([...mainNav.querySelectorAll(":scope > button")].map(b=>[b.id,b]));
       const categoryBar=document.createElement("div");
       categoryBar.className="ipsen-category-bar";
-      categoryBar.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 14px";
       const content=document.createElement("div");content.className="ipsen-category-content";
-      const labels={containers:"🚛 Gestion des conteneurs",stock:"📦 Gestion du stock",admin:"📄 Gestion administrative"};
-      let activeCategory=null;
+      const labels={containers:"🚛  Conteneurs",stock:"📦  Gestion du stock",transalia:"🧾  Transalia",admin:"⚙️  Suivi & administration"};
+      const order=Object.keys(buttonIds);let activeCategory="containers";
       Object.entries(buttonIds).forEach(([key,ids])=>{
-        const categoryButton=document.createElement("button");categoryButton.type="button";categoryButton.className="ipsen-category-button btn-light";categoryButton.textContent=labels[key];categoryButton.setAttribute("aria-expanded","false");categoryButton.style.cssText="min-height:78px;padding:16px 12px;border-radius:16px;font-size:clamp(15px,1.8vw,21px);font-weight:800;white-space:normal";
+        const categoryButton=document.createElement("button");categoryButton.type="button";categoryButton.className="ipsen-category-button btn-light";categoryButton.textContent=labels[key];categoryButton.setAttribute("aria-expanded",String(key===activeCategory));categoryButton.style.cssText="width:100%;min-height:58px;padding:14px 16px;border-radius:12px;font-size:15px;font-weight:800;text-align:left;white-space:normal";
         categoryBar.appendChild(categoryButton);
-        const group=document.createElement("div");group.className="ipsen-category-group";group.dataset.category=key;group.style.cssText="display:none;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:0 0 16px";
-        ids.forEach(id=>{const b=allButtons.get(id);if(b){b.style.minHeight="94px";b.style.padding="18px 14px";b.style.fontSize="clamp(16px,1.8vw,21px)";group.appendChild(b);}});
+        const group=document.createElement("div");group.className="ipsen-category-group";group.dataset.category=key;group.style.cssText=`display:${key===activeCategory?"grid":"none"};grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-content:start`;
+        ids.forEach(id=>{const b=allButtons.get(id);if(b){b.style.minHeight="76px";b.style.padding="14px 12px";b.style.fontSize="15px";b.style.borderRadius="12px";b.style.whiteSpace="normal";group.appendChild(b);}});
         content.appendChild(group);
         categoryButton.addEventListener("click",()=>{
-          activeCategory=activeCategory===key?null:key;
+          activeCategory=key;
           content.querySelectorAll(".ipsen-category-group").forEach(g=>g.style.display=g.dataset.category===activeCategory?"grid":"none");
-          categoryBar.querySelectorAll(".ipsen-category-button").forEach((b,i)=>{const selected=["containers","stock","admin"][i]===activeCategory;b.className="ipsen-category-button "+(selected?"btn-green":"btn-light");b.setAttribute("aria-expanded",String(selected));});
-          if(activeCategory){const target=content.querySelector(`[data-category="${activeCategory}"]`);target?.scrollIntoView({behavior:"smooth",block:"nearest"});}
+          categoryBar.querySelectorAll(".ipsen-category-button").forEach((b,i)=>{const selected=order[i]===activeCategory;b.className="ipsen-category-button "+(selected?"btn-green":"btn-light");b.setAttribute("aria-expanded",String(selected));});
         });
       });
       mainNav.replaceChildren(categoryBar,content);
       mainNav.dataset.grouped="true";
-      mainNav.style.cssText="display:block;margin:24px 0 26px";
-      const responsive=document.createElement("style");responsive.textContent="@media(max-width:640px){.ipsen-category-bar{grid-template-columns:1fr!important}.ipsen-category-button{min-height:62px!important}.ipsen-category-group{grid-template-columns:1fr!important}}";mainNav.appendChild(responsive);
+      mainNav.style.cssText="display:grid;grid-template-columns:minmax(190px,230px) minmax(0,1fr);gap:18px;align-items:start;margin:20px 0 24px;padding:14px;border:1px solid #dbe5ef;border-radius:18px;background:#f8fbff";
+      categoryBar.style.cssText="display:flex;flex-direction:column;gap:8px;position:sticky;top:12px";
+      const responsive=document.createElement("style");responsive.textContent=".ipsen-category-button{transition:background .18s,transform .18s;text-align:left!important}.ipsen-category-button:hover{transform:translateX(2px)}.ipsen-category-content{min-width:0;min-height:76px}.ipsen-category-group>.section-nav-button{box-shadow:0 3px 12px rgba(15,55,95,.06);border:1px solid #d9e5f1!important;background:#fff!important;color:#17446d!important}.ipsen-category-group>.section-nav-button:hover{border-color:#15966f!important;background:#f0fbf6!important}@media(max-width:760px){#adminSectionsNav{grid-template-columns:1fr!important;padding:10px!important}.ipsen-category-bar{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));position:static!important}.ipsen-category-button{min-height:50px!important;font-size:13px!important;padding:10px!important}.ipsen-category-group{grid-template-columns:repeat(2,minmax(0,1fr))!important}.ipsen-category-group>.section-nav-button{min-height:66px!important;font-size:13px!important}}@media(max-width:420px){.ipsen-category-group{grid-template-columns:1fr!important}}";mainNav.appendChild(responsive);
+      categoryBar.querySelector(".ipsen-category-button")?.classList.add("btn-green");
     }
     const stockView=panel.querySelector("#stockManagementView");
     const categoryLanding=panel.querySelector("#exteriorStockCategories"), categoryContent=panel.querySelector("#exteriorStockCategoryContent");
