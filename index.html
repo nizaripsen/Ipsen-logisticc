@@ -814,26 +814,9 @@ section.card:has(#adminSectionsNav) > #adminSectionsNav ~ * {
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script>
-const SUPABASE_URL = "https://lyzxhpkpboqsluuyrypr.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4FS53EVOwmQ9GHyPB241mA_5JE64o12";
-
-// Client unique pour tous les modules : force l'envoi de la clé publique
-// sur chaque requête REST Supabase, y compris interior_stock_records.
 const sb = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_PUBLISHABLE_KEY,
-  {
-    global: {
-      headers: {
-        apikey: SUPABASE_PUBLISHABLE_KEY
-      }
-    },
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true
-    }
-  }
+  "https://lyzxhpkpboqsluuyrypr.supabase.co",
+  "sb_publishable_4FS53EVOwmQ9GHyPB241mA_5JE64o12"
 );
 const form = document.getElementById("login");
 const message = document.getElementById("message");
@@ -1898,7 +1881,7 @@ async function loadPortal(user, profile) {
         listBox.innerHTML=`<p style="color:#b91c1c">Impossible de charger la liste : ${String(result.error.message).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}</p>`;
         return;
       }
-      const active=(result.data||[]).map(m=>({...m,container_company:normalizeContainerCompany(m.container_company)})).filter(m=>/\[\[IPSEN_DEPOTAGE_EN_COURS\|[^\]]+\]\]/.test(String(m.notes||"")));
+      const active=(result.data||[]).filter(m=>/\[\[IPSEN_DEPOTAGE_EN_COURS\|[^\]]+\]\]/.test(String(m.notes||"")));
       const activeNumbers=[...new Set(active.map(m=>m.container_number).filter(Boolean))];
       let portRows=[];
       if(activeNumbers.length){
@@ -1907,7 +1890,7 @@ async function loadPortal(user, profile) {
           listBox.innerHTML=`<p style="color:#b91c1c">Impossible de charger les détails du manifeste : ${String(portResult.error.message).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}</p>`;
           return;
         }
-        portRows=(portResult.data||[]).map(r=>({...r,container_company:normalizeContainerCompany(r.container_company)}));
+        portRows=portResult.data||[];
       }
       const portByNumber=new Map(portRows.map(p=>[String(p.container_number||"").toUpperCase(),p]));
       const groups=new Map();
@@ -2193,13 +2176,13 @@ async function loadPortal(user, profile) {
         foundQuery=byContainer?foundQuery.ilike("container_number",searchValue):foundQuery.ilike("dossier_number",dossier).limit(1000);
         const found=await foundQuery;
         if(found.error)throw found.error;
-        const parkMovements=(found.data||[]).map(m=>({...m,container_company:normalizeContainerCompany(m.container_company)})).filter(m=>!m.exit_at);
+        const parkMovements=(found.data||[]).filter(m=>!m.exit_at);
         if(!parkMovements.length)throw new Error(byContainer?"Ce conteneur n’est pas actuellement au parc IPSEN. Vérifiez son entrée dans « État des conteneurs ».":"Aucun conteneur de ce dossier n’est actuellement au parc IPSEN. Vérifiez son entrée au parc dans « État des conteneurs ».");
         if(byContainer&&parkMovements.some(m=>isParkContainerEmpty(m.notes)))throw new Error("Ce conteneur a déjà terminé son dépotage et a été enregistré comme VIDE.");
         const numbers=[...new Set(parkMovements.map(m=>m.container_number).filter(Boolean))];
         const portResult=await sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,dossier_number,port_origin,transport_title,consignee,pallets_count").in("container_number",numbers).limit(1000);
         if(portResult.error)throw portResult.error;
-        const portByNumber=new Map((portResult.data||[]).map(r=>[String(r.container_number).trim().toUpperCase(),{...r,container_company:normalizeContainerCompany(r.container_company)}]));
+        const portByNumber=new Map((portResult.data||[]).map(r=>[String(r.container_number).trim().toUpperCase(),r]));
         const rows=parkMovements.map(m=>{
           const port=portByNumber.get(String(m.container_number||"").trim().toUpperCase())||{};
           return {...port,id:port.id||null,container_movement_id:m.id,container_number:m.container_number,
@@ -3734,7 +3717,7 @@ async function addContainerPortModule(parent) {
       ]);
       const failed=[portRes,movRes,bonsRes,stockRes,insideRes,clientsRes,trackingRes].find(x=>x.error);
       if(failed)throw new Error(failed.error.message);
-      const ports=(portRes.data||[]).map(r=>({...r,container_company:normalizeContainerCompany(r.container_company)})),moves=(movRes.data||[]).map(r=>({...r,container_company:normalizeContainerCompany(r.container_company)})),bons=bonsRes.data||[],stocks=stockRes.data||[],inside=insideRes.data||[],clients=clientsRes.data||[],tracking=trackingRes.data||[];
+      const ports=portRes.data||[],moves=movRes.data||[],bons=bonsRes.data||[],stocks=stockRes.data||[],inside=insideRes.data||[],clients=clientsRes.data||[],tracking=trackingRes.data||[];
       const clientNames=Object.fromEntries(clients.map(c=>[c.id,c.name]));
       const exact=(v)=>historyNorm(v)===key;
       let portMatches=ports.filter(r=>exact(r.container_number)||exact(r.dossier_number));
@@ -3816,8 +3799,6 @@ async function addContainerPortModule(parent) {
   }
   el("fullHistorySearch").addEventListener("click",runFullContainerHistory);
   el("fullHistoryQuery").addEventListener("keydown",e=>{if(e.key==="Enter")runFullContainerHistory();});
-  // Canonicalisation d’affichage uniquement : COTUNAV est présenté comme CTN sans modifier Supabase.
-  const normalizeContainerCompany=value=>{const v=String(value??"").trim();return /^COTUNAV$/i.test(v)?"CTN":v;};
   let records=[], companies=["MESSINA","CTN","MSC","AKKON","TUNISHIP"];
   const dateKey=val=>String(val||"").slice(0,10);
   const dayDiff=(a,b)=>{
@@ -3836,14 +3817,14 @@ async function addContainerPortModule(parent) {
   const dossierKey=r=>String(r.dossier_number||"").trim()||"SANS-DOSSIER-"+r.container_number;
   async function loadCompanies(){
     const {data}=await sb.from("container_companies").select("name").order("name");
-    if(data)companies=[...new Set([...companies,...data.map(x=>normalizeContainerCompany(x.name).toUpperCase()).filter(Boolean)])];
+    if(data)companies=[...new Set([...companies,...data.map(x=>String(x.name||"").trim().toUpperCase()).filter(Boolean)])];
     el("portCompany").innerHTML='<option value="">Choisir une compagnie</option>'+companies.map(x=>`<option value="${x.replace(/"/g,"&quot;")}">${x}</option>`).join("");
     el("portDashCompany").innerHTML='<option value="">Toutes les compagnies</option>'+companies.map(x=>`<option value="${x.replace(/"/g,"&quot;")}">${x}</option>`).join("");
   }
   async function refresh(){
     const {data,error}=await sb.from("container_port_tracking").select("id,container_number,container_company,container_type,preavis_date,port_entry_date,stage,transferred_at,container_movement_id,created_at,created_by_email,dossier_number,port_origin,transport_title,consignee,pallets_count").order("created_at",{ascending:false}).limit(5000);
     if(error){el("portMsg").textContent="Table container_port_tracking indisponible. Exécutez le SQL fourni. "+error.message;return;}
-    records=(data||[]).map(r=>({...r,container_company:normalizeContainerCompany(r.container_company)}));render();
+    records=data||[];render();
   }
   function render(){
     const now=today(),active=records.filter(r=>r.stage==="at_port"),inTransit=records.filter(r=>r.stage==="in_transit");
@@ -4285,7 +4266,7 @@ async function addContainerPortModule(parent) {
   }
   el("portSave").addEventListener("click",async()=>{
     const number=el("portNumber").value.trim().toUpperCase().replace(/\s+/g,"");
-    const company=normalizeContainerCompany(el("portCompany").value),type=el("portType").value,preavis=el("portPreavis").value,gate=el("portGateIn").value;
+    const company=el("portCompany").value,type=el("portType").value,preavis=el("portPreavis").value,gate=el("portGateIn").value;
     const dossier=el("portDossierNumber").value.trim().toUpperCase().replace(/\s+/g,"");
     if(!/^[A-Z]{4}[A-Z0-9]{7}$/.test(number)){el("portMsg").textContent="Numéro invalide : 4 lettres + 7 caractères.";return;}
     if(!company||!preavis||!gate){el("portMsg").textContent="Complétez la compagnie, le préavis et la date d'entrée au port.";return;}
@@ -4692,7 +4673,7 @@ async function addContainerPortModule(parent) {
       const skipped=importRows.length-toInsert.length;
       if(!toInsert.length){ocrMessage("Aucun conteneur importé : ils sont déjà au port ou déjà présents dans État des conteneurs au parc.");return;}
       const {data:userData}=await sb.auth.getUser();
-      const payload=toInsert.map(r=>({container_number:r.number,container_company:normalizeContainerCompany(r.company.trim().toUpperCase()),container_type:r.type,preavis_date:r.preavis||manifestMeta.preavis,port_entry_date:r.gate,stage:"at_port",created_by:userData.user?.id,dossier_number:manifestMeta.dossier||null,port_origin:manifestMeta.origin||null,transport_title:manifestMeta.transportTitle||null,consignee:manifestMeta.consignee||null,pallets_count:manifestMeta.pallets?Number(manifestMeta.pallets):null}));
+      const payload=toInsert.map(r=>({container_number:r.number,container_company:r.company.trim().toUpperCase(),container_type:r.type,preavis_date:r.preavis||manifestMeta.preavis,port_entry_date:r.gate,stage:"at_port",created_by:userData.user?.id,dossier_number:manifestMeta.dossier||null,port_origin:manifestMeta.origin||null,transport_title:manifestMeta.transportTitle||null,consignee:manifestMeta.consignee||null,pallets_count:manifestMeta.pallets?Number(manifestMeta.pallets):null}));
       const {error}=await sb.from("container_port_tracking").insert(payload);
       if(error)throw error;
       ocrMessage(`${toInsert.length} conteneur(s) importé(s). ${skipped} conteneur(s) ignoré(s) car déjà au port ou dans État des conteneurs.`);
@@ -5082,7 +5063,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     const byNumber=returnBonTransportTitles.find(x=>String(x.container_number||"").trim().toUpperCase()===String(m.container_number||"").trim().toUpperCase()&&x.transport_title);
     return byNumber?.transport_title||"—";
   }
-  const normalizeCourierCompany=value=>normalizeContainerCompany(value).replace(/^CTN$/i,"CTN")||String(value||"")
+  const normalizeCourierCompany=value=>String(value||"")
     .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
     .toUpperCase().replace(/[^A-Z0-9]/g,"");
   const courierByCompany={
@@ -5257,7 +5238,7 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
   async function refresh() {
     const {data,error}=await sb.from("container_movements").select("id,container_number,container_company,container_type,has_damage,exit_has_damage,truck_registration,exit_truck_registration,entry_at,exit_at,notes,status,handled_by,intervention_code,dossier_number,transport_title").order("entry_at",{ascending:false}).limit(500);
     if(error){el("cMsg").textContent="Tableau conteneurs indisponible. Exécutez le script SQL fourni et vérifiez les droits RLS."; return;}
-    movements=(data||[]).map(m=>({...m,container_company:normalizeContainerCompany(m.container_company)}));
+    movements=data||[];
     portTrackingByMovement=new Map();
     const movementIds=movements.map(m=>m.id).filter(Boolean);
     if(movementIds.length){
