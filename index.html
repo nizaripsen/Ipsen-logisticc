@@ -814,9 +814,26 @@ section.card:has(#adminSectionsNav) > #adminSectionsNav ~ * {
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script>
+const SUPABASE_URL = "https://lyzxhpkpboqsluuyrypr.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_4FS53EVOwmQ9GHyPB241mA_5JE64o12";
+
+// Client unique pour tous les modules : force l'envoi de la clé publique
+// sur chaque requête REST Supabase, y compris interior_stock_records.
 const sb = window.supabase.createClient(
-  "https://lyzxhpkpboqsluuyrypr.supabase.co",
-  "sb_publishable_4FS53EVOwmQ9GHyPB241mA_5JE64o12"
+  SUPABASE_URL,
+  SUPABASE_PUBLISHABLE_KEY,
+  {
+    global: {
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY
+      }
+    },
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true
+    }
+  }
 );
 const form = document.getElementById("login");
 const message = document.getElementById("message");
