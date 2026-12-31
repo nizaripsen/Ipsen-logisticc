@@ -2760,7 +2760,7 @@ async function addInteriorStockModule(parent, profile, isAdmin, isStaff) {
 
   async function loadInteriorRecords() {
     let query = sb.from("interior_stock_records")
-      .select("id,client_id,esc,rub,date_entree,colis,poids_brut,statut,date_sortie,num_dossier,emplacement,date_inventaire,categorie")
+      .select("id,client_id,esc,rub,date_entree,colis,poids_brut,statut,date_sortie,num_dossier,emplacement,date_inventaire")
       .order("date_entree", {ascending:false});
     if (!isAdmin && !isStaff) {
       if (!profile.interior_client_id) {
@@ -3711,7 +3711,7 @@ async function addContainerPortModule(parent) {
         sb.from("container_movements").select("id,container_number,container_company,container_type,has_damage,exit_has_damage,truck_registration,exit_truck_registration,entry_at,exit_at,notes,status,handled_by,intervention_code,dossier_number,transport_title,created_by").limit(10000),
         sb.from("container_return_bons").select("id,container_movement_id,container_number,received_at,image_path").order("received_at",{ascending:true}).limit(10000),
         sb.from("stock_records").select("id,client_id,esc,rub,date_entree,colis,poids_brut,statut,date_sortie,num_dossier,emplacement,date_inventaire,categorie").limit(10000),
-        sb.from("interior_stock_records").select("id,client_id,esc,rub,date_entree,colis,poids_brut,statut,date_sortie,num_dossier,emplacement,date_inventaire,categorie").limit(10000),
+        sb.from("interior_stock_records").select("id,client_id,esc,rub,date_entree,colis,poids_brut,statut,date_sortie,num_dossier,emplacement,date_inventaire").limit(10000),
         sb.from("clients").select("id,name").limit(5000),
         sb.from("container_tracking_searches").select("id,container_number,carrier,latest_status,latest_result,searched_at").limit(10000)
       ]);
