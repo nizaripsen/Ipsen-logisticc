@@ -5552,6 +5552,16 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
           exitButton.addEventListener("click",()=>{menu.open=false;registerParkExit(x,exitButton);});
           options.appendChild(exitButton);
         }
+        if(x.exit_at){
+          const returnButton=document.createElement("button");
+          returnButton.type="button";
+          returnButton.textContent="↩ Retour au parc";
+          returnButton.style.background="#0f766e";
+          returnButton.style.color="#fff";
+          returnButton.title="Annuler une sortie enregistrée par erreur et remettre le conteneur dans le parc";
+          returnButton.addEventListener("click",()=>{menu.open=false;returnMovementToPark(x,returnButton);});
+          options.appendChild(returnButton);
+        }
         const dossier=document.createElement("button");
         dossier.type="button"; dossier.textContent=x.dossier_number?"✏️ Modifier dossier":"＋ Ajouter dossier";
         dossier.addEventListener("click",()=>{menu.open=false;editDossierNumber(x,dossier);});
@@ -5612,6 +5622,35 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       alert(el("cMsg").textContent);
       button.disabled=false;
       button.textContent="🚚 Sortir du parc";
+    }
+  }
+
+  async function returnMovementToPark(movement,button){
+    if(!movement.exit_at){
+      alert(`Le conteneur ${movement.container_number} est déjà au parc.`);
+      return;
+    }
+    const confirmed=window.confirm(`Confirmer le retour au parc de ${movement.container_number} ?\n\nLa sortie enregistrée sera annulée : date de sortie, matricule de sortie et dégâts à la sortie seront remis à zéro. Les informations d'entrée et l'historique du mouvement seront conservés.`);
+    if(!confirmed)return;
+    button.disabled=true;
+    button.textContent="Retour en cours…";
+    el("cMsg").textContent=`Retour au parc de ${movement.container_number} en cours…`;
+    try{
+      const {data,error}=await sb.from("container_movements").update({
+        exit_at:null,
+        exit_has_damage:null,
+        exit_truck_registration:null,
+        status:"transferred"
+      }).eq("id",movement.id).not("exit_at","is",null).select("id").maybeSingle();
+      if(error)throw error;
+      if(!data)throw new Error("Aucune modification enregistrée : le conteneur est peut-être déjà au parc.");
+      el("cMsg").textContent=`Le conteneur ${movement.container_number} est de nouveau marqué comme présent au parc.`;
+      await refresh();
+    }catch(err){
+      el("cMsg").textContent="Impossible de remettre le conteneur au parc : "+(err.message||"vérifiez les droits UPDATE (RLS) dans Supabase.");
+      alert(el("cMsg").textContent);
+      button.disabled=false;
+      button.textContent="↩ Retour au parc";
     }
   }
 
