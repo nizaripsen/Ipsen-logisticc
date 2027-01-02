@@ -1152,9 +1152,39 @@ function showTable(panel, records, clientNames, admin, reloadData, user, staff=f
       }
       if(admin && !isDelivered){
         if(r.num_dossier){
-          const dossierLabel=document.createElement("span");
+          const dossierLabel=document.createElement("button");
+          dossierLabel.type="button";
           dossierLabel.textContent=String(r.num_dossier);
-          dossierLabel.style.cssText="display:inline-block;padding:6px 9px;border-radius:8px;background:#dcfce7;color:#166534;font-weight:800";
+          dossierLabel.title="Ouvrir la fiche complète du dossier et imprimer";
+          dossierLabel.style.cssText="display:inline-block;padding:6px 9px;border:0;border-radius:8px;background:#dcfce7;color:#166534;font-weight:800;cursor:pointer";
+          dossierLabel.addEventListener("click",async()=>{
+            const dossier=String(r.num_dossier).trim();
+            const popup=window.open("","_blank","width=1100,height=800");
+            if(!popup){alert("Autorisez les fenêtres pop-up pour imprimer la fiche dossier.");return;}
+            popup.document.write("<p style='font-family:Arial;padding:25px'>Chargement de la fiche dossier…</p>");
+            try{
+              const [escalesRes,movementsRes,portRes]=await Promise.all([
+                sb.from("stock_records").select("*").eq("num_dossier",dossier).order("date_entree",{ascending:true}),
+                sb.from("container_movements").select("*").eq("dossier_number",dossier),
+                sb.from("container_port_tracking").select("*").eq("dossier_number",dossier)
+              ]);
+              const errors=[escalesRes.error,movementsRes.error,portRes.error].filter(Boolean);
+              if(errors.length)throw new Error(errors.map(e=>e.message).join(" | "));
+              const escales=escalesRes.data||[], movements=movementsRes.data||[], ports=portRes.data||[];
+              const containerMap=new Map();
+              [...ports,...movements].forEach(x=>{
+                const no=String(x.container_number||"").trim();if(!no)return;
+                const prev=containerMap.get(no)||{};containerMap.set(no,{...prev,...x});
+              });
+              const containers=[...containerMap.values()];
+              const safePrint=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+              const infoRows=containers.map(c=>`<tr><td>${safePrint(c.container_number)}</td><td>${safePrint(c.container_company)}</td><td>${safePrint(c.container_type)}</td><td>${safePrint(c.transport_title)}</td><td>${safePrint(c.truck_registration)}</td><td>${safePrint(c.stage||c.status)}</td><td>${safePrint(c.entry_at||c.port_entry_date)}</td><td>${safePrint(c.notes)}</td></tr>`).join("");
+              const escaleRows=escales.map(x=>`<tr><td>${safePrint(clientNames[x.client_id]||"—")}</td><td>${safePrint(x.esc)}</td><td>${safePrint(x.rub)}</td><td>${safePrint(x.date_entree)}</td><td>${safePrint(x.colis)}</td><td>${safePrint(x.poids_brut)}</td><td>${safePrint(x.statut)}</td><td>${safePrint(x.date_sortie)}</td><td>${safePrint(x.emplacement)}</td></tr>`).join("");
+              popup.document.open();
+              popup.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Dossier ${safePrint(dossier)} — IPSEN LOGISTICS</title><style>body{font-family:Arial,sans-serif;color:#17324d;margin:22px}h1{color:#17466b;border-bottom:2px solid #17466b;padding-bottom:10px}h2{margin-top:28px;color:#17466b}p{color:#475569}table{width:100%;border-collapse:collapse;margin-top:10px;font-size:11px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left;vertical-align:top}th{background:#eaf2fb}.actions{margin:20px 0}@media print{.actions{display:none}body{margin:10mm}tr{break-inside:avoid}}</style></head><body><h1>IPSEN LOGISTICS — FICHE DOSSIER ${safePrint(dossier)}</h1><p>Date d'édition : ${new Date().toLocaleString("fr-FR",{timeZone:"Africa/Tunis"})}</p><p><strong>Nombre de conteneurs liés :</strong> ${containers.length} — <strong>Nombre d'escales liées :</strong> ${escales.length}</p><h2>Conteneurs et titres de transport</h2><table><thead><tr><th>N° conteneur</th><th>Compagnie</th><th>Type</th><th>N° titre de transport</th><th>Matricule camion</th><th>État / étape</th><th>Date entrée</th><th>Remarques</th></tr></thead><tbody>${infoRows||'<tr><td colspan="8">Aucun conteneur lié trouvé dans les tables accessibles.</td></tr>'}</tbody></table><h2>Escales / marchandises au parc</h2><table><thead><tr><th>Client</th><th>ESC</th><th>RUB</th><th>Date entrée</th><th>Colis</th><th>Poids brut (kg)</th><th>Statut</th><th>Date livraison</th><th>Emplacement</th></tr></thead><tbody>${escaleRows||'<tr><td colspan="9">Aucune escale liée trouvée.</td></tr>'}</tbody></table><div class="actions"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></div><script>window.onload=()=>window.print()<\/script></body></html>`);
+              popup.document.close();
+            }catch(err){popup.document.body.innerHTML=`<p style="font-family:Arial;color:#b91c1c;padding:24px">Impossible de charger la fiche dossier : ${String(err.message||err)}</p>`;}
+          });
           actionTd.appendChild(dossierLabel);
         } else {
           const dossierBtn=document.createElement("button");
