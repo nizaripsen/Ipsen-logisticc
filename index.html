@@ -5636,11 +5636,12 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
     button.textContent="Retour en cours…";
     el("cMsg").textContent=`Retour au parc de ${movement.container_number} en cours…`;
     try{
+      // Annuler uniquement les champs de sortie. Ne pas modifier status :
+      // la contrainte CHECK de Supabase refuse la valeur "transferred" ici.
       const {data,error}=await sb.from("container_movements").update({
         exit_at:null,
         exit_has_damage:null,
-        exit_truck_registration:null,
-        status:"transferred"
+        exit_truck_registration:null
       }).eq("id",movement.id).not("exit_at","is",null).select("id").maybeSingle();
       if(error)throw error;
       if(!data)throw new Error("Aucune modification enregistrée : le conteneur est peut-être déjà au parc.");
