@@ -791,6 +791,17 @@ section.card:has(#adminSectionsNav) > #adminSectionsNav ~ * {
   background:#d5eaff!important;color:#073b70!important;border-color:#5da2e5!important;
 }
 </style>
+<style id="ipsen-dossier-stock-button-contrast">
+/* Bouton dossier : contraste fort, texte blanc lisible sur fond bleu. */
+#stockTable .dossier-stock-link,
+.dossier-stock-link{
+  background:#075db5!important;color:#fff!important;border:1px solid #064783!important;
+  font-weight:850!important;text-decoration:none!important;opacity:1!important;
+  text-shadow:none!important;box-shadow:0 2px 5px #075db533!important;
+}
+#stockTable .dossier-stock-link:hover,
+.dossier-stock-link:hover{background:#064783!important;color:#fff!important;}
+</style>
 
 </head>
  <body>
@@ -1061,7 +1072,19 @@ function printDeliverySlip(record, clientName) {
       const containers=[...containerMap.values()];
       const safe=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
       const containerRows=containers.map(c=>`<tr><td>${safe(c.container_number)}</td><td>${safe(c.container_company)}</td><td>${safe(c.container_type)}</td><td>${safe(c.transport_title)}</td><td>${safe(c.truck_registration||c.exit_truck_registration)}</td><td>${safe(c.stage||c.status)}</td><td>${safe(c.port_entry_date||c.entry_at)}</td><td>${safe(c.exit_at)}</td><td>${safe(c.notes)}</td></tr>`).join("");
-      const escaleRows=escales.map(x=>`<tr><td>${safe(clientNames[x.client_id]||"—")}</td><td>${safe(x.esc)}</td><td>${safe(x.rub)}</td><td>${safe(x.date_entree)}</td><td>${safe(x.colis)}</td><td>${safe(x.poids_brut)}</td><td>${safe(x.statut)}</td><td>${safe(x.date_sortie)}</td><td>${safe(x.emplacement)}</td><td>${safe(x.date_inventaire)}</td></tr>`).join("");
+      // Charger les noms des clients dans cette fonction : clientNames n'est pas
+      // disponible dans sa portée et provoquait l'erreur à l'ouverture de la fiche.
+      const clientIds=[...new Set(escales.map(x=>x.client_id).filter(Boolean))];
+      let dossierClientNames={};
+      if(clientIds.length){
+        const clientsRes=await sb.from("clients").select("id,name").in("id",clientIds);
+        if(!clientsRes.error){
+          dossierClientNames=Object.fromEntries((clientsRes.data||[]).map(c=>[c.id,c.name]));
+        }else{
+          console.warn("Noms des clients indisponibles pour la fiche dossier :",clientsRes.error.message);
+        }
+      }
+      const escaleRows=escales.map(x=>`<tr><td>${safe(dossierClientNames[x.client_id]||"Client non associé")}</td><td>${safe(x.esc)}</td><td>${safe(x.rub)}</td><td>${safe(x.date_entree)}</td><td>${safe(x.colis)}</td><td>${safe(x.poids_brut)}</td><td>${safe(x.statut)}</td><td>${safe(x.date_sortie)}</td><td>${safe(x.emplacement)}</td><td>${safe(x.date_inventaire)}</td></tr>`).join("");
       popup.document.open();
       popup.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Dossier ${safe(dossier)} — IPSEN LOGISTICS</title><style>body{font-family:Arial,sans-serif;color:#17324d;margin:22px}h1{color:#17466b;border-bottom:2px solid #17466b;padding-bottom:10px}h2{margin-top:28px;color:#17466b}p{color:#475569}table{width:100%;border-collapse:collapse;margin-top:10px;font-size:10px}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left;vertical-align:top}th{background:#eaf2fb}.actions{margin:20px 0}@media print{.actions{display:none}body{margin:10mm}tr{break-inside:avoid}}</style></head><body><h1>IPSEN LOGISTICS — FICHE DOSSIER ${safe(dossier)}</h1><p>Date d'édition : ${new Date().toLocaleString("fr-FR",{timeZone:"Africa/Tunis"})}</p><p><strong>Conteneurs liés :</strong> ${containers.length} — <strong>Escales liées :</strong> ${escales.length}</p><div class="actions"><button onclick="window.print()">🖨 Imprimer la fiche</button></div><h2>Conteneurs et titres de transport</h2><table><thead><tr><th>N° conteneur</th><th>Compagnie</th><th>Type</th><th>N° titre transport</th><th>Immatriculation</th><th>État</th><th>Entrée port/parc</th><th>Sortie</th><th>Remarques</th></tr></thead><tbody>${containerRows||"<tr><td colspan='9'>Aucun conteneur lié trouvé dans les données accessibles.</td></tr>"}</tbody></table><h2>Escales céramique au parc</h2><table><thead><tr><th>Client</th><th>ESC</th><th>RUB</th><th>Date entrée</th><th>Colis</th><th>Poids brut</th><th>Statut</th><th>Date livraison</th><th>Emplacement</th><th>Inventaire</th></tr></thead><tbody>${escaleRows||"<tr><td colspan='10'>Aucune escale liée trouvée.</td></tr>"}</tbody></table><script>window.onload=()=>setTimeout(()=>window.print(),350);<\/script></body></html>`);
       popup.document.close();
@@ -1175,7 +1198,8 @@ function showTable(panel, records, clientNames, admin, reloadData, user, staff=f
           dossierBtn.type="button";
           dossierBtn.textContent=String(r.num_dossier);
           dossierBtn.title="Ouvrir et imprimer la fiche complète du dossier";
-          dossierBtn.style.cssText="border:0;background:#e0f2fe;color:#075985;font-weight:800;text-decoration:underline;cursor:pointer;padding:5px 7px;border-radius:6px";
+          dossierBtn.className="dossier-stock-link";
+          dossierBtn.style.cssText="border:1px solid #075985;background:#075db5;color:#ffffff;font-weight:850;text-decoration:none;cursor:pointer;padding:7px 10px;border-radius:7px;min-height:34px";
           dossierBtn.addEventListener("click",()=>openDossierPrintable(String(r.num_dossier).trim()));
           td.replaceChildren(dossierBtn);
         }
