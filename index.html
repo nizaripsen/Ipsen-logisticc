@@ -5845,23 +5845,24 @@ async function addContainerModule(parent, clients, readOnly=false, isAdmin=false
       groups.get(company).push(x);
     });
     const safe=value=>String(value??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-    const pages=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],"fr")).map(([company,list])=>{
+    const companySections=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],"fr")).map(([company,list])=>{
       const rows=list.map((x,i)=>`<tr><td>${i+1}</td><td>${safe(x.container_number)}</td><td>${safe(x.container_type?x.container_type+" pieds":"—")}</td><td>${safe(formatDate(x.exit_at))}</td><td>${safe(x.exit_truck_registration||"—")}</td><td>☐ À récupérer</td></tr>`).join("");
-      return `<section class="company-page"><h2>${safe(company)}</h2><p>${list.length} conteneur(s) sorti(s) le ${safe(today)}</p><table><thead><tr><th>N°</th><th>N° conteneur</th><th>Type</th><th>Date de sortie</th><th>Matricule sortie</th><th>Bon de restitution</th></tr></thead><tbody>${rows}</tbody></table><div class="signature">Coursier : ____________________ &nbsp;&nbsp; Signature : ____________________</div></section>`;
+      return `<section class="company-block"><div class="company-heading"><h2>${safe(company)}</h2><span>${list.length} CONTENEUR${list.length>1?"S":""}</span></div><table><thead><tr><th>N°</th><th>N° CONTENEUR</th><th>TYPE</th><th>DATE DE SORTIE</th><th>MATRICULE SORTIE</th><th>BON DE RESTITUTION</th></tr></thead><tbody>${rows}</tbody></table></section>`;
     }).join("");
+    const pages=`<main class="report-page"><header class="print-header"><div class="brand"><strong>IPSEN</strong><span>LOGISTICS</span><small>POWER BEYOND CARGO</small></div><div class="doc-heading"><h1>SORTIES DU JOUR</h1><p>Suivi des conteneurs sortis et des bons de restitution</p></div><div class="date-box"><small>DATE</small><strong>${safe(today)}</strong></div></header><div class="summary-strip"><div><small>TOTAL CONTENEURS</small><strong>${todaysExits.length}</strong></div><div><small>COMPAGNIES</small><strong>${groups.size}</strong></div><div><small>DATE DES SORTIES</small><strong>${safe(today)}</strong></div></div>${companySections}<footer>IPSEN LOGISTICS — Document interne</footer></main>`;
     const w=window.open("","_blank","width=1100,height=800");
     if(!w){alert("Autorisez les fenêtres pop-up pour imprimer.");return;}
     w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Sorties du jour par compagnie - IPSEN</title>
       <style>
-        *{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:24px;color:#263746}
-        h1{color:#17466b;margin-bottom:5px}.intro{color:#526579;margin-bottom:22px}
-        .company-page{page-break-after:always;break-after:page;margin-bottom:30px}
-        .company-page:last-child{page-break-after:auto;break-after:auto}
-        h2{color:#17466b;border-bottom:2px solid #1769aa;padding-bottom:9px}
-        table{width:100%;border-collapse:collapse;font-size:12px}
-        th,td{border:1px solid #ccd6df;padding:9px;text-align:left}
-        th{background:#edf3f8}.signature{margin-top:35px;font-size:13px}
-        @media print{body{margin:12mm}.company-page{min-height:180mm}}
+        *{box-sizing:border-box}html,body{margin:0;padding:0;background:#e9eef3;color:#17324d;font-family:Arial,Helvetica,sans-serif}
+        .report-page{width:190mm;min-height:265mm;margin:12mm auto;padding:10mm 11mm;background:#fff;box-shadow:0 5px 24px #102b461c}
+        .print-header{display:grid;grid-template-columns:38mm 1fr 31mm;align-items:center;gap:6mm;padding-bottom:5mm;border-bottom:3px solid #83bd35}
+        .brand{text-align:center;border-right:1px solid #d6e0e8;padding-right:4mm;color:#123d63}.brand strong{display:block;font-size:23px;letter-spacing:1.5px}.brand span{display:block;font-size:11px;font-weight:800;letter-spacing:2px}.brand small{display:block;font-size:6px;color:#4c8b55;font-weight:700;margin-top:3px}
+        .doc-heading h1{font-size:20px;margin:0 0 5px;color:#123d63}.doc-heading p{font-size:8px;color:#62758a;margin:0}.date-box{text-align:center;border:1px solid #d4e0e8;border-top:4px solid #83bd35;padding:8px}.date-box small{display:block;font-size:7px;color:#65798d}.date-box strong{display:block;font-size:11px;margin-top:5px}
+        .summary-strip{display:grid;grid-template-columns:1fr 1fr 1fr;margin:5mm 0;background:#f3f7fa;border:1px solid #dce5ec}.summary-strip div{padding:7px 9px;border-right:1px solid #dce5ec}.summary-strip div:last-child{border:0}.summary-strip small{display:block;font-size:6.5px;color:#718397;margin-bottom:3px}.summary-strip strong{font-size:9px;color:#183f60}
+        .company-block{margin:0 0 4mm;break-inside:avoid;page-break-inside:avoid}.company-heading{display:flex;justify-content:space-between;align-items:center;margin:3mm 0 1.5mm;padding:2mm 3mm;background:#f0f5f8;border-left:4px solid #83bd35}.company-heading h2{font-size:11px;color:#123d63;margin:0;text-transform:uppercase}.company-heading span{font-size:7px;font-weight:800;color:#315f24}
+        table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7.5px}th{background:#eaf1f6;color:#234761;font-size:6.3px;letter-spacing:.2px;text-align:left;padding:5px;border:1px solid #d4e0e8}td{padding:5px;border:1px solid #d4e0e8;vertical-align:middle;overflow-wrap:anywhere}tbody tr:nth-child(even){background:#f8fafc}th:first-child,td:first-child{text-align:center;width:6%}th:nth-child(2){width:22%}th:nth-child(3){width:9%}th:nth-child(4){width:19%}th:nth-child(5){width:19%}th:nth-child(6){width:25%}td:nth-child(2){font-weight:800;color:#123d63}td:last-child{font-size:7px;color:#8a5b13;font-weight:700}footer{border-top:1px solid #dbe3e9;padding-top:3mm;margin-top:4mm;color:#8291a0;font-size:6.5px;text-align:right}
+        @page{size:A4 portrait;margin:0}@media print{html,body{background:#fff}.report-page{width:auto;min-height:297mm;margin:0;padding:9mm 10mm;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}}@media screen{body{padding:10px 0}}
       </style></head><body>
       <h1>IPSEN LOGISTICS — Sorties du jour</h1>
       <p class="intro">Date : ${safe(today)} — ${todaysExits.length} conteneur(s) — ${groups.size} compagnie(s). Une page séparée par compagnie.</p>
